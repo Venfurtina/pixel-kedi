@@ -426,3 +426,50 @@ def test_simge_degisince_kisayollar_yenilenir(uygulama):
         u._guncelleme_onayla()
         # 1.1.0: simge yok, 1.2.0: simge yeni eklendi (kısayol önceden yoktu), 1.3.0: simge değişti
         assert len(cagri) == (1 if surum == "1.3.0" else 0), (surum, cagri)
+
+
+def test_pencere_kapaninca_kedi_donmaz(uygulama):
+    """Gerçek güncelleme penceresi açılıp kapanır (sahtesi değil): pencere açıkken kedinin döngüsü çalışır,
+    kapandıktan sonra ekran nesnesi geçerli kalır ve kedi adım atmayı sürdürür; "Kur" güncellemeyi kurar.
+    (PySide6'da pencerenin screen() çağrısı ekran nesnesini pencereye bağlıyor, pencere silinince kedi donuyordu.)"""
+    from shiboken6 import isValid
+    from kedi import uygulama as U
+    u, kok, olay, monkeypatch, qapp = uygulama
+    once = agac(kok)
+    monkeypatch.setattr(U, "DENEME_YANIT_MS", 1400)      # pencere bu kadar açık kalır (yoklama yarım saniyede bir)
+    monkeypatch.setattr(guncelle, "indir", sahte_indir(bilgi_bayt(YENI, "1.1.0"), arsiv(YENI, "1.1.0"), olay["istek"]))
+    ekran = qapp.primaryScreen()
+    acikken = []
+    asil = u._yokla
+
+    def yokla(simdi):                                    # pencere açıkken kedinin döngüsü dönüyor mu
+        if u._soru_acik:
+            acikken.append(simdi)
+        return asil(simdi)
+
+    monkeypatch.setattr(u, "_yokla", yokla)
+    # 1) "Sonra": pencere kapanır, hiçbir şey kurulmaz, kedi yaşamaya devam eder
+    u._deneme["yanit"] = "sonra"
+    u.gun["sonraki"] = 0.
+    assert _isle(u, qapp, lambda: u.gun["soruldu"] and not u._soru_acik and u.gun["bilgi"] is not None and olay["istek"]
+                 and not qapp.activeModalWidget() and len(acikken) >= 2, 8.), (u.gun["durum"], len(acikken))
+    assert isValid(ekran) and isValid(u.ekran) and ekran.geometry().width() > 0
+    for _ in range(40):                                  # kedi adım atmayı sürdürür: hata yok
+        u.adim()
+    assert agac(kok) == once and olay["yeniden"] == 0 and not any(k.bitti for k in u.kediler)
+    # 2) "Kur": bu kez güncelleme indirilir, kedi gider, dosyalar değişir, yeniden başlatma istenir
+    u._deneme["yanit"] = "kur"
+    u.guncelleme_denetle(elle=True)
+    assert _isle(u, qapp, lambda: olay["yeniden"] == 1, 8.), u.gun["durum"]
+    assert isValid(u.ekran) and agac(kok) == {**YENI, **KULLANICI, "surum.json": bilgi_bayt(YENI, "1.1.0")}
+
+
+def test_pencereler_ekran_nesnesini_baglamaz():
+    """Hiçbir pencere kendi screen() işlevini çağırmaz (ekran nesnesi pencereyle birlikte geçersiz olur)."""
+    import re
+    for dosya in sorted((KOK / "kedi").glob("*.py")):
+        if dosya.name == "pencereler.py":                # (oradaki screen() X11 kitaplığınındır, Qt'nin değil)
+            continue
+        for no, satir in enumerate(dosya.read_text("utf8").splitlines(), 1):
+            kod = satir.split("#", 1)[0]
+            assert not re.search(r"\\.screen\\(\\)", kod), f"{dosya.name}:{no}: {satir.strip()}"

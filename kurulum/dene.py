@@ -4,6 +4,8 @@
     python kurulum/dene.py paket        build/uygulama klasöründeki kediyi açar; çalışıyor mu?
     python kurulum/dene.py kurulum      kurulum programını sessizce çalıştırır; kısayol, dosyalar, açılış
     python kurulum/dene.py guncelleme   kurulu kediye eski sürüm numarası verir; açık depodan kendini güncelliyor mu?
+    python kurulum/dene.py sor          aynısı "önce sor" kipinde: pencere açıkken kedi yaşıyor mu, "Kur" kuruyor mu?
+    python kurulum/dene.py cift         kedi ikinci kez açılınca tek kedi kalıyor mu (eskisi takılmış olsa da)?
     python kurulum/dene.py kaldir       kaldırır; klasör ve kayıtlar gidiyor mu?
 
 Kedi açılırken hata verirse konsollu Python'la bir kez daha açılıp hata yazısı nota eklenir."""
@@ -76,8 +78,9 @@ def hata_yazisi(klasor):
     return "\n".join(parcalar)
 
 
-def ac(klasor):
-    return subprocess.Popen([str(Path(klasor) / "runtime" / BASLATICI), str(Path(klasor) / "pixel_kedi.py")], cwd=str(klasor))
+def ac(klasor, **ortam):
+    return subprocess.Popen([str(Path(klasor) / "runtime" / BASLATICI), str(Path(klasor) / "pixel_kedi.py")], cwd=str(klasor),
+                            env=dict(os.environ, **ortam))
 
 
 def calisiyor_mu(klasor, baslik, sure=20):
@@ -145,9 +148,9 @@ def kurulum():
     calisiyor_mu(KURULU, "Kurulum denemesi")
 
 
-def guncelleme():
-    """Kurulu kedi, açık depodaki sürümden eski görünecek şekilde değiştirilir ve kendi hâline bırakılır."""
-    kapat()
+def eski_surum_yap():
+    """Kurulu kediyi, depodaki sürümden eski görünecek şekilde değiştirir. Ana dal dışındaki derlemelerde
+    güncelleme kaynağı da o dal yapılır: böylece denenen, yayınlanmamış yeni kodun kendisidir."""
     asil = surum(KURULU)
     p = KURULU / "kedi" / "__init__.py"
     p.write_text(p.read_text("utf8").replace(f'SURUM = "{asil}"', 'SURUM = "0.0.1"'), "utf8")
@@ -155,12 +158,22 @@ def guncelleme():
     b["surum"] = "0.0.1"
     (KURULU / "surum.json").write_text(json.dumps(b), "utf8")
     (KURULU / "benim_dosyam.txt").write_text("kullanıcının dosyası", "utf8")
-    ayar_yaz(guncelleme="otomatik")
-    t = time.time()
-    ilk = ac(KURULU)
+    dal = os.environ.get("GITHUB_REF_NAME", "main")
+    if dal != "main":
+        g = KURULU / "kedi" / "guncelle.py"
+        eski = 'SAHIP, DEPO, DAL = "Venfurtina", "pixel-kedi", "main"'
+        yazi = g.read_text("utf8")
+        if eski not in yazi:
+            kal("Güncelleme denemesi", "güncelleme adresi satırı bulunamadı")
+        g.write_text(yazi.replace(eski, eski.replace('"main"', json.dumps(dal))), "utf8")
+    return dal
+
+
+def guncellenmesini_bekle(baslik, ilk, t, sure=150):
+    """Kurulu kedi kendini güncelleyip yeniden açılana ve kurulumu onaylayana kadar bekler; geçen süreyi döndürür."""
     c = KURULU / ".guncelleme"
     durum = ""
-    while time.time() - t < 150:
+    while time.time() - t < sure:
         time.sleep(2)
         try:
             simdiki = surum(KURULU)
@@ -175,17 +188,96 @@ def guncelleme():
         gunluk = AYAR / "kedi.log"
         yazi = gunluk.read_text("utf8", errors="replace")[-1000:] if gunluk.exists() else ""
         kapat()
-        kal("Güncelleme denemesi", f"150 sn içinde güncellenmedi: {durum}\n.guncelleme: "
+        kal(baslik, f"{sure} sn içinde güncellenmedi: {durum}\n.guncelleme: "
             f"{[x.name for x in c.iterdir()] if c.exists() else 'yok'}\nkedi.log: {yazi}\n{hata_yazisi(KURULU)}")
-    sure = time.time() - t
+    gecen = time.time() - t
     time.sleep(6)                                         # yeni sürüm bir süre daha ayakta mı
     gunluk = AYAR / "kedi.log"
     yazi = gunluk.read_text("utf8", errors="replace") if gunluk.exists() else ""
-    if not surecler() or "Traceback" in yazi or (KURULU / "benim_dosyam.txt").read_text("utf8") != "kullanıcının dosyası":
+    if len(surecler()) != 1 or "Traceback" in yazi or (KURULU / "benim_dosyam.txt").read_text("utf8") != "kullanıcının dosyası":
         kapat()
-        kal("Güncelleme denemesi", f"güncellemeden sonra sorun: süreç {len(surecler())}\n{yazi[-1000:]}")
-    bildir("Güncelleme denemesi", f"kurulu kedi açık depodan kendini güncelledi: 0.0.1 -> {surum(KURULU)}, {sure:.0f} sn; "
+        kal(baslik, f"güncellemeden sonra sorun: süreç {len(surecler())}\n{yazi[-1000:]}")
+    return gecen
+
+
+def guncelleme():
+    """Kurulu kedi, depodaki sürümden eski görünecek şekilde değiştirilir ve kendi hâline bırakılır ("kendiliğinden")."""
+    kapat()
+    dal = eski_surum_yap()
+    ayar_yaz(guncelleme="otomatik")
+    t = time.time()
+    ilk = ac(KURULU)
+    sure = guncellenmesini_bekle("Güncelleme denemesi", ilk, t)
+    bildir("Güncelleme denemesi", f"kurulu kedi depodan ({dal}) kendini güncelledi: 0.0.1 -> {surum(KURULU)}, {sure:.0f} sn; "
                                   "yeniden açıldı, kurulumu onayladı, kullanıcının dosyası yerinde")
+    kapat()
+
+
+def sor():
+    """"Önce sor" kipi: "Yeni sürüm var" penceresi açılır, birkaç saniye açık kalır, sonra "Kur" denir.
+    Pencere açıkken kedinin döngüsü çalışmalı (nabız dosyası ilerlemeli), sonra güncelleme kurulmalı."""
+    kapat()
+    dal = eski_surum_yap()
+    ayar_yaz(guncelleme="sor")
+    nabiz = KOK / "build" / "nabiz.json"
+    if nabiz.exists():
+        nabiz.unlink()
+    t = time.time()
+    ilk = ac(KURULU, PIXEL_KEDI_DENEME_YANIT="kur", PIXEL_KEDI_DENEME_NABIZ=str(nabiz))
+    acikken, son = [], None
+    while time.time() - t < 60:
+        time.sleep(.3)
+        try:
+            n = json.loads(nabiz.read_text("utf8"))
+        except (OSError, ValueError):
+            continue
+        son = n
+        if n.get("soru"):
+            acikken.append(n["sayac"])
+        elif acikken:
+            break
+    if len(acikken) < 2 or acikken[-1] <= acikken[0]:
+        gunluk = AYAR / "kedi.log"
+        yazi = gunluk.read_text("utf8", errors="replace")[-1000:] if gunluk.exists() else ""
+        kapat()
+        kal("Sorarak güncelleme", f"pencere açıkken kedinin döngüsü ilerlemedi: örnekler {acikken[:12]}, son nabız {son}\n{yazi}")
+    sure = guncellenmesini_bekle("Sorarak güncelleme", ilk, t)
+    bildir("Sorarak güncelleme", f"pencere açıkken kedi yaşadı (nabız {acikken[0]} -> {acikken[-1]}); \"Kur\"dan sonra depodan ({dal}) "
+                                 f"güncellendi: 0.0.1 -> {surum(KURULU)}, {sure:.0f} sn; yeniden açıldı ve kurulumu onayladı")
+    kapat()
+
+
+def cift():
+    """Kedi ikinci kez açılınca yenisi eskisinin yerini alır: ekranda tek kedi kalır. Eskisi takılmışsa sonlandırılır."""
+    kapat()
+    ayar_yaz(guncelleme="kapali")
+    a = ac(KURULU)
+    time.sleep(9)
+    t = time.time()
+    b = ac(KURULU)
+    while time.time() - t < 15 and a.poll() is None:
+        time.sleep(.3)
+    devir = time.time() - t
+    time.sleep(6)
+    if a.poll() is None or b.poll() is not None or len(surecler()) != 1:
+        durum = f"eski {'açık' if a.poll() is None else 'kapandı'}, yeni {'açık' if b.poll() is None else 'kapandı'}, süreç {len(surecler())}"
+        kapat()
+        kal("Çift açılış", f"ikinci açılıştan sonra tek kedi kalmadı: {durum}\n{hata_yazisi(KURULU)}")
+    kapat()
+    a = ac(KURULU, PIXEL_KEDI_DENEME_TAKIL="5")           # 5 sn sonra yanıt vermez olur
+    time.sleep(10)
+    t = time.time()
+    b = ac(KURULU)
+    while time.time() - t < 25 and a.poll() is None:
+        time.sleep(.3)
+    devir2 = time.time() - t
+    time.sleep(6)
+    if a.poll() is None or b.poll() is not None or len(surecler()) != 1:
+        durum = f"takılan {'açık' if a.poll() is None else 'kapandı'}, yeni {'açık' if b.poll() is None else 'kapandı'}, süreç {len(surecler())}"
+        kapat()
+        kal("Çift açılış", f"takılmış kedinin yerine yenisi geçemedi: {durum}\n{hata_yazisi(KURULU)}")
+    bildir("Çift açılış", f"ikinci kez açılan kedi eskisinin yerini aldı ({devir:.1f} sn); takılmış kedi sonlandırıldı ve yenisi açıldı "
+                          f"({devir2:.1f} sn); ikisinde de ekranda tek kedi kaldı")
     kapat()
 
 
@@ -225,4 +317,5 @@ def test():
 
 
 if __name__ == "__main__":
-    {"test": test, "paket": paket, "kurulum": kurulum, "guncelleme": guncelleme, "kaldir": kaldir}[sys.argv[1]]()
+    {"test": test, "paket": paket, "kurulum": kurulum, "guncelleme": guncelleme, "sor": sor, "cift": cift,
+     "kaldir": kaldir}[sys.argv[1]]()
