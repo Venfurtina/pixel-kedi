@@ -6,6 +6,7 @@
   "de": "Installationsprogramm: Pixel Kedi lässt sich jetzt mit einer Datei installieren, ohne Python."
  },
  "dosyalar": {
+  ".gitattributes": "18e60a45d9ab95dde2049c99a9e8cc5a25bced6bec5790fe16cf1ec6935f3361",
   ".gitignore": "b3d404563b4c73cc8722d74ed30fe07dbd44914ffd74dad92b195bad33ca69a1",
   "README.md": "09a91632c4b01d6abf830dc77f69b5d2b052973681f624210e62d373055c6c43",
   "araclar/ses_uret.py": "e01d258d57b3396e9ddccaa6da82cde4e912c92730f21f949a88e47ee4f5626b",

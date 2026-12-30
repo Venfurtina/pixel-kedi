@@ -1,0 +1,3 @@
+# Dosyalar depoda nasil duruyorsa oyle indirilir: satir sonu donusumu yapilmaz.
+# surum.json her dosyanin tam baytlarinin ozetini tutar; satir sonlari degisirse ozetler tutmaz.
+* -text
