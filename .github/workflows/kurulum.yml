@@ -1,7 +1,8 @@
 # Pixel Kedi'nin Windows kurulum programini uretir, gercek Windows'ta dener ve yayinlar.
 #
 # Her gonderimde: testler, paketleme (gomulu Python + uygulama), kurulum programi (Inno Setup), sonra
-# gercek denemeler: kurulum, kedinin acilmasi, acik depodan kendini guncellemesi, kaldirma.
+# gercek denemeler: kurulum, kedinin acilmasi, depodan kendini guncellemesi (kendiliginden ve sorarak),
+# ikinci kez acilinca tek kedi kalmasi, kaldirma.
 # Yalnizca main dalinda ve her sey gectiyse kurulum programi surumun "Release" sayfasina konur:
 #   https://github.com/Venfurtina/pixel-kedi/releases/latest/download/PixelKedi-Kurulum.exe
 name: Kurulum programi
@@ -72,6 +73,14 @@ jobs:
       - name: Guncellemeyi dene
         if: ${{ !cancelled() }}
         run: python kurulum/dene.py guncelleme
+
+      - name: Sorarak guncellemeyi dene
+        if: ${{ !cancelled() }}
+        run: python kurulum/dene.py sor
+
+      - name: Cift acilisi dene
+        if: ${{ !cancelled() }}
+        run: python kurulum/dene.py cift
 
       - name: Kaldirmayi dene
         if: ${{ !cancelled() }}

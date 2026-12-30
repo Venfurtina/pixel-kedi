@@ -1,5 +1,5 @@
 {
- "tr": "Yeni, daha sevimli uygulama simgesi.",
- "en": "A new, cuter app icon.",
- "de": "Ein neues, niedlicheres App-Symbol."
+ "tr": "Düzeltme: güncelleme penceresinden sonra kedi donuyordu. Ayrıca kedi ikinci kez açılınca artık tek kedi kalıyor.",
+ "en": "Fix: the cat froze after the update window. Also, opening the cat twice now leaves a single cat.",
+ "de": "Fix: Die Katze fror nach dem Update-Fenster ein. Außerdem bleibt beim zweiten Start nur noch eine Katze."
 }

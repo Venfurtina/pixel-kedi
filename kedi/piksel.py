@@ -3,7 +3,7 @@
 Sistem çerçevesi ve hazır düğmeler kullanılmaz; hepsi burada çizilir (köşesi kırpık kalın çerçeve,
 sert gölge, basınca çöken düğme). Yazılar piksel yazı tipiyledir (kedi/yazi.py)."""
 from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QColor, QFontMetrics, QPainter
+from PySide6.QtGui import QColor, QFontMetrics, QGuiApplication, QPainter
 from PySide6.QtWidgets import QAbstractButton, QDialog, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from . import yazi
@@ -188,7 +188,10 @@ class PikselPencere(QDialog):
 
     def showEvent(self, e):
         super().showEvent(e)
-        ekran = self.screen().availableGeometry()        # çerçevesiz pencere: ekranın ortasına
+        # Çerçevesiz pencere ekranın ortasına gelir. DİKKAT: burada self.screen() KULLANILMAZ. PySide6 o
+        # çağrının döndürdüğü ekran nesnesini pencereye bağlar; pencere silinince aynı ekran nesnesini tutan
+        # her yer (uygulamanın kendisi dahil) "nesne silinmiş" hatası verir ve kedi donar.
+        ekran = QGuiApplication.primaryScreen().availableGeometry()
         self.move(ekran.center() - self.rect().center())
 
 

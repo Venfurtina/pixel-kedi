@@ -349,6 +349,12 @@ istiyorsa (çok seyrek) kendiliğinden kurulamaz; kedi yeni kurulum programını
 üret (her dosyanın özeti; testler tutarsızsa kalır) ve klasörü deponun `main` dalına gönder. Açık
 olan kediler bir sonraki denetimde yeni sürümü görür.
 
+## Tek kedi
+
+Aynı anda yalnızca bir Pixel Kedi çalışır. Kedi ikinci kez açılırsa yeni açılan, eskisinin yerini alır:
+eskisinden kapanmasını ister, birkaç saniye bekler; eskisi yanıt vermiyorsa onu sonlandırır
+(`kedi/tekil.py`). Yani kedi takılırsa yeniden açmak yeter; ekranda iki kedi birikmez.
+
 ## Kaynak tüketimi
 
 GPU kullanmaz: kareler önceden büyütülür, Qt'nin yazılım çizicisi küçük bir pencereye
@@ -447,7 +453,7 @@ sonunda bir geçiş ölçütü vardır; karşılanmadan sonraki adıma geçilmez
 
 ### Önce: hazırlık (çevrimiçinden önce)
 
-Yapılanlar (sürüm 0.14.2): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
+Yapılanlar (sürüm 0.14.3): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
 bölünmesi, ilerlemeyi dışa / içe aktarma, tanılama raporu, hızlı gizleme, **avatar düzenleyici**
 (her kullanıcının kendine özgü tek bir kedisi: ad, renk, yaş, göz, kuyruk, kulak; çevrimiçinde
 kedilerin karışmasını azaltır).
