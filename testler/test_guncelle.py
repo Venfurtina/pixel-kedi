@@ -383,7 +383,7 @@ def test_kurulum_bicimi_ve_yeniden_kurulum(uygulama, tmp_path):
     u, kok, olay, monkeypatch, qapp = uygulama
     assert guncelle.kurulum_bicimi() == "kaynak"
     (kok / "runtime").mkdir()
-    (kok / "runtime" / "PixelKedi.exe").write_bytes(b"baslatici")
+    (kok / "runtime" / "pythonw.exe").write_bytes(b"gomulu python")
     assert guncelle.kurulum_bicimi() == "kurulum"
     monkeypatch.setattr(guncelle.sys, "frozen", True, raising=False)
     assert guncelle.kurulum_bicimi() == "exe"
@@ -473,3 +473,40 @@ def test_pencereler_ekran_nesnesini_baglamaz():
         for no, satir in enumerate(dosya.read_text("utf8").splitlines(), 1):
             kod = satir.split("#", 1)[0]
             assert not re.search(r"\\.screen\\(\\)", kod), f"{dosya.name}:{no}: {satir.strip()}"
+
+
+def test_ad_etiketi_dakikada_bir_gorunur(uygulama):
+    """Kedinin adı her dakika 10 saniye kendiliğinden görünür; etiketin zemini yarı saydamdır."""
+    import time
+    from kedi import pencere, piksel
+    u, kok, olay, monkeypatch, qapp = uygulama
+    assert (pencere.AD_ARASI, pencere.AD_GORUNME) == (60., 10.) and pencere.AD_SURESI < pencere.AD_GORUNME
+    assert 130 <= piksel.AD_ZEMIN.alpha() <= 200         # eskisi (235) neredeyse opaktı
+    kw = u.kw
+    u.ana.yaz("ad", "Zeytin")
+    for _ in range(300):                                 # kedi belirene kadar
+        u.adim()
+        if not u.kedi.gorunmez:
+            break
+    assert not u.kedi.gorunmez
+    kw._ad_bitis, kw._ad_sonraki = 0., time.perf_counter() + 30.
+    kw.guncelle()
+    assert kw._ad_kutu is None                           # sırası gelmeden görünmez
+    kw._ad_sonraki = 0.                                  # sırası geldi
+    kw.guncelle()
+    simdi = time.perf_counter()
+    assert kw._ad_kutu is not None and kw._ad_metin == "Zeytin"
+    assert 9. < kw._ad_bitis - simdi <= 10. and 59. < kw._ad_sonraki - simdi <= 60.
+    kw.ad_goster()                                       # fareyle üstüne gelmek süreyi kısaltmaz
+    assert kw._ad_bitis - time.perf_counter() > 9.
+    kw.grab()                                            # çizim yolu hatasız
+    kw._ad_bitis = 0.                                    # süresi doldu: bir sonraki dakikaya kadar görünmez
+    kw.guncelle()
+    assert kw._ad_kutu is None and kw._ad_sonraki - time.perf_counter() > 59.
+    kw.ad_goster()                                       # fareyle üstüne gelince yine kısa süre görünür
+    kw.guncelle()
+    assert kw._ad_kutu is not None and kw._ad_bitis - time.perf_counter() < 3.
+    u.ana.yaz("ad", "")                                  # adı olmayan kedide etiket yok
+    kw._ad_sonraki = 0.
+    kw.guncelle()
+    assert kw._ad_kutu is None

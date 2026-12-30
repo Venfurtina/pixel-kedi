@@ -1,5 +1,5 @@
 {
- "tr": "Düzeltme: güncelleme penceresinden sonra kedi donuyordu. Ayrıca kedi ikinci kez açılınca artık tek kedi kalıyor.",
- "en": "Fix: the cat froze after the update window. Also, opening the cat twice now leaves a single cat.",
- "de": "Fix: Die Katze fror nach dem Update-Fenster ein. Außerdem bleibt beim zweiten Start nur noch eine Katze."
+ "tr": "Kedinin adı her dakika 10 saniye görünür; etiketi daha saydam. Kurulum da sadeleşti (antivirüs yanlış alarmlarına karşı).",
+ "en": "The cat's name shows for 10 seconds every minute on a lighter tag. Simpler install (fewer antivirus false alarms).",
+ "de": "Der Name der Katze erscheint jede Minute 10 Sekunden lang, das Schild ist transparenter. Einfachere Installation."
 }

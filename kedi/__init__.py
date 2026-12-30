@@ -1,3 +1,3 @@
 """Pixel Kedi: fareyi takip eden masaüstü kedisi."""
 
-SURUM = "0.14.3"
+SURUM = "0.14.4"

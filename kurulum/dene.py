@@ -7,6 +7,7 @@
     python kurulum/dene.py sor          aynısı "önce sor" kipinde: pencere açıkken kedi yaşıyor mu, "Kur" kuruyor mu?
     python kurulum/dene.py cift         kedi ikinci kez açılınca tek kedi kalıyor mu (eskisi takılmış olsa da)?
     python kurulum/dene.py kaldir       kaldırır; klasör ve kayıtlar gidiyor mu?
+    python kurulum/dene.py yukseltme    eski sürümün üstüne kurar; eski kedi kapanıyor, kısayollar yenileniyor mu?
 
 Kedi açılırken hata verirse konsollu Python'la bir kez daha açılıp hata yazısı nota eklenir."""
 import json
@@ -22,7 +23,9 @@ PAKET = KOK / "build" / "uygulama"
 KURULUM = KOK / "build" / "PixelKedi-Kurulum.exe"
 KURULU = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "PixelKedi"
 AYAR = Path(os.environ.get("APPDATA", "")) / "pixel-kedi"
-BASLATICI = "PixelKedi.exe"
+BASLATICI = "pythonw.exe"                # kedi, gömülü Python'un kendi (imzalı, adı değiştirilmemiş) programıyla açılır
+ESKI_BASLATICI = "PixelKedi.exe"         # 0.14.3 ve öncesi: pythonw.exe'nin adı değiştirilmiş kopyası
+ESKI_KURULUM = "https://github.com/Venfurtina/pixel-kedi/releases/download/v0.14.3/PixelKedi-Kurulum.exe"
 
 
 def bildir(baslik, metin, tur="notice"):
@@ -35,15 +38,31 @@ def kal(baslik, metin):
     raise SystemExit(1)
 
 
-def surecler():
-    """Çalışan PixelKedi.exe süreçlerinin numaraları."""
-    c = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {BASLATICI}", "/FO", "CSV", "/NH"], capture_output=True, text=True)
-    return [int(m.group(1)) for m in re.finditer(r'"%s","(\d+)"' % re.escape(BASLATICI), c.stdout, re.I)]
+def surecler(ad=BASLATICI):
+    """Çalışan kedi süreçlerinin numaraları (derleme makinesinde başka pythonw.exe çalışmaz)."""
+    c = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {ad}", "/FO", "CSV", "/NH"], capture_output=True, text=True)
+    return [int(m.group(1)) for m in re.finditer(r'"%s","(\d+)"' % re.escape(ad), c.stdout, re.I)]
 
 
 def kapat():
-    subprocess.run(["taskkill", "/IM", BASLATICI, "/F"], capture_output=True)
+    """Denemeler arasında temizlik (yalnızca derleme makinesinde: bütün kedi süreçlerini sonlandırır)."""
+    for ad in (BASLATICI, ESKI_BASLATICI):
+        subprocess.run(["taskkill", "/IM", ad, "/F"], capture_output=True)
     time.sleep(1.5)
+
+
+def kisayol_hedefi(yol):
+    """Bir .lnk kısayolunun açtığı program ve argümanları."""
+    c = subprocess.run(["powershell", "-NoProfile", "-Command",
+                        f"$k = (New-Object -ComObject WScript.Shell).CreateShortcut('{yol}'); Write-Output ($k.TargetPath + '|' + $k.Arguments)"],
+                       capture_output=True, text=True)
+    return c.stdout.strip()
+
+
+def acilis_kaydi():
+    c = subprocess.run(["reg", "query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "PixelKedi"],
+                       capture_output=True, text=True)
+    return c.stdout if c.returncode == 0 else ""
 
 
 def surum(klasor):
@@ -103,6 +122,8 @@ def paket():
                     "runtime/python.exe", "runtime/Lib/site-packages/PySide6/QtWidgets.pyd"):
         if not (PAKET / gerekli).exists():
             kal("Paket denemesi", f"eksik dosya: {gerekli}")
+    if (PAKET / "runtime" / ESKI_BASLATICI).exists():
+        kal("Paket denemesi", "pakette adı değiştirilmiş program kopyası var")
     c = subprocess.run([str(PAKET / "runtime" / "python.exe"), "-c",
                         "import sys, ssl, PySide6.QtWidgets, kedi, kedi.guncelle as g; "
                         "print(sys.version.split()[0], PySide6.__version__, kedi.SURUM, g.kurulum_bicimi(), g.KOK)"],
@@ -135,13 +156,15 @@ def kurulum():
     kisayol = Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Pixel Kedi.lnk"
     masaustu = [p for p in (Path(os.environ["USERPROFILE"]) / "Desktop", Path(os.environ["USERPROFILE"]) / "OneDrive" / "Desktop")
                 if (p / "Pixel Kedi.lnk").exists()]
-    acilis = subprocess.run(["reg", "query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "PixelKedi"],
-                            capture_output=True, text=True)
+    hedef = kisayol_hedefi(kisayol) if kisayol.exists() else ""
     eksik = [ad for ad, var in (("klasör", (KURULU / "pixel_kedi.py").exists()), ("başlatıcı", (KURULU / "runtime" / BASLATICI).exists()),
                                 ("kaldırıcı", (KURULU / "unins000.exe").exists()), ("Başlat menüsü kısayolu", kisayol.exists()),
-                                ("masaüstü kısayolu", bool(masaustu)), ("açılış kaydı", acilis.returncode == 0)) if not var]
+                                ("masaüstü kısayolu", bool(masaustu)), ("açılış kaydı", bool(acilis_kaydi())),
+                                ("kısayol pythonw.exe'yi açıyor", f"runtime\\{BASLATICI}|".lower() in hedef.lower() and "pixel_kedi.py" in hedef),
+                                ("açılış kaydı pythonw.exe'yi açıyor", f"runtime\\{BASLATICI}".lower() in acilis_kaydi().lower()),
+                                ("adı değiştirilmiş kopya yok", not (KURULU / "runtime" / ESKI_BASLATICI).exists())) if not var]
     if eksik:
-        kal("Kurulum denemesi", "kurulumdan sonra eksik: " + ", ".join(eksik))
+        kal("Kurulum denemesi", "kurulumdan sonra eksik: " + ", ".join(eksik) + f"\nkısayol: {hedef}\n{acilis_kaydi()[-300:]}")
     bildir("Kurulum denemesi", f"{KURULUM.stat().st_size / 2 ** 20:.1f} MB'lık kurulum programı {time.time() - t:.0f} sn'de kurdu: "
                                f"klasör, başlatıcı, kaldırıcı, Başlat menüsü ve masaüstü kısayolu, açılış kaydı yerinde · sürüm {surum(KURULU)}")
     ayar_yaz(guncelleme="kapali")
@@ -276,9 +299,56 @@ def cift():
         durum = f"takılan {'açık' if a.poll() is None else 'kapandı'}, yeni {'açık' if b.poll() is None else 'kapandı'}, süreç {len(surecler())}"
         kapat()
         kal("Çift açılış", f"takılmış kedinin yerine yenisi geçemedi: {durum}\n{hata_yazisi(KURULU)}")
+    # kurulum programının kullandığı "--kapat": açık kediyi kapatır, yenisini açmaz
+    t = time.time()
+    k = subprocess.run([str(KURULU / "runtime" / BASLATICI), str(KURULU / "pixel_kedi.py"), "--kapat"], cwd=str(KURULU), timeout=40)
+    kapanis = time.time() - t
+    time.sleep(2)
+    if k.returncode != 0 or b.poll() is None or surecler():
+        durum = f"komut {k.returncode}, kedi {'açık' if b.poll() is None else 'kapandı'}, süreç {len(surecler())}"
+        kapat()
+        kal("Çift açılış", f"--kapat açık kediyi kapatmadı: {durum}")
     bildir("Çift açılış", f"ikinci kez açılan kedi eskisinin yerini aldı ({devir:.1f} sn); takılmış kedi sonlandırıldı ve yenisi açıldı "
-                          f"({devir2:.1f} sn); ikisinde de ekranda tek kedi kaldı")
+                          f"({devir2:.1f} sn); ikisinde de ekranda tek kedi kaldı; --kapat açık kediyi {kapanis:.1f} sn'de kapattı")
     kapat()
+
+
+def yukseltme():
+    """Eski sürümün (0.14.3: kedi PixelKedi.exe adıyla çalışır) üstüne yeni kurulum: açık eski kedi kapatılmalı,
+    adı değiştirilmiş kopya silinmeli, kısayollar ve açılış kaydı pythonw.exe'ye dönmeli, yeni kedi açılmalı."""
+    import urllib.request
+    kapat()
+    eski = KOK / "build" / "eski-kurulum.exe"
+    with urllib.request.urlopen(ESKI_KURULUM, timeout=180) as y:
+        eski.write_bytes(y.read())
+    c = subprocess.run([str(eski), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/TASKS=masaustu,acilis"], timeout=600)
+    if c.returncode != 0 or not (KURULU / "runtime" / ESKI_BASLATICI).exists():
+        kal("Üstüne kurma", f"eski sürüm kurulamadı (çıkış {c.returncode})")
+    eski_surum = surum(KURULU)
+    ayar_yaz(guncelleme="kapali")
+    subprocess.Popen([str(KURULU / "runtime" / ESKI_BASLATICI), str(KURULU / "pixel_kedi.py")], cwd=str(KURULU))
+    time.sleep(10)
+    if not surecler(ESKI_BASLATICI):
+        kal("Üstüne kurma", "eski sürümün kedisi açılmadı")
+    t = time.time()
+    c = subprocess.run([str(KURULUM), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/TASKS=masaustu,acilis",
+                        f"/LOG={KOK / 'build' / 'yukseltme.log'}"], timeout=600)
+    kisayol = Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Pixel Kedi.lnk"
+    hedef = kisayol_hedefi(kisayol) if kisayol.exists() else ""
+    sorun = [ad for ad, var in (("kurulum programı hatasız bitti", c.returncode == 0),
+                                ("eski kedi kapatıldı", not surecler(ESKI_BASLATICI)),
+                                ("adı değiştirilmiş kopya silindi", not (KURULU / "runtime" / ESKI_BASLATICI).exists()),
+                                ("sürüm yenilendi", surum(KURULU) != eski_surum),
+                                ("kısayol pythonw.exe'yi açıyor", f"runtime\\{BASLATICI}|".lower() in hedef.lower()),
+                                ("açılış kaydı pythonw.exe'yi açıyor", f"runtime\\{BASLATICI}".lower() in acilis_kaydi().lower())) if not var]
+    if sorun:
+        gunluk = KOK / "build" / "yukseltme.log"
+        kal("Üstüne kurma", "sağlanmayan: " + ", ".join(sorun) + f"\nkısayol: {hedef}\n{acilis_kaydi()[-300:]}\n" +
+            (gunluk.read_text("utf8", errors="replace")[-900:] if gunluk.exists() else ""))
+    bildir("Üstüne kurma", f"{eski_surum} (PixelKedi.exe ile çalışan) kurulumun üstüne {surum(KURULU)} {time.time() - t:.0f} sn'de kuruldu: "
+                           "açık eski kedi kapatıldı, adı değiştirilmiş kopya silindi, kısayol ve açılış kaydı pythonw.exe'ye döndü")
+    ayar_yaz(guncelleme="kapali")
+    calisiyor_mu(KURULU, "Üstüne kurma")
 
 
 def kaldir():
@@ -292,10 +362,8 @@ def kaldir():
             break
         time.sleep(1)
     kisayol = Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Pixel Kedi.lnk"
-    acilis = subprocess.run(["reg", "query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "PixelKedi"],
-                            capture_output=True, text=True)
     kalan = [ad for ad, var in (("klasör", KURULU.exists()), ("Başlat menüsü kısayolu", kisayol.exists()),
-                                ("açılış kaydı", acilis.returncode == 0)) if var]
+                                ("açılış kaydı", bool(acilis_kaydi()))) if var]
     if kalan:
         kal("Kaldırma denemesi", "kaldırdıktan sonra kalan: " + ", ".join(kalan) +
             (f" ({[x.name for x in KURULU.iterdir()][:8]})" if KURULU.exists() else ""))
@@ -318,4 +386,4 @@ def test():
 
 if __name__ == "__main__":
     {"test": test, "paket": paket, "kurulum": kurulum, "guncelleme": guncelleme, "sor": sor, "cift": cift,
-     "kaldir": kaldir}[sys.argv[1]]()
+     "kaldir": kaldir, "yukseltme": yukseltme}[sys.argv[1]]()

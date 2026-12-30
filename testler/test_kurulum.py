@@ -84,10 +84,13 @@ def test_sihirbaz_betigi():
     satir = next(x for x in iss.splitlines() if "Tasks: acilis" in x and x.startswith("Root:"))
     assert f'ValueName: "{acilis.AD}"' in satir and acilis.ANAHTAR in satir
     deger = satir.split("ValueData: ", 1)[1].split("; Tasks", 1)[0]
-    assert deger[1:-1].replace('""', '"') == r'"{app}\runtime\PixelKedi.exe" "{app}\pixel_kedi.py"'
+    assert deger[1:-1].replace('""', '"') == r'"{app}\runtime\pythonw.exe" "{app}\pixel_kedi.py"'
     # kısayollar ve açılış: başlatıcı + tırnak içinde betik (klasör adında boşluk olsa da çalışır)
-    assert iss.count(r'Filename: "{app}\runtime\PixelKedi.exe"; Parameters: """{app}\pixel_kedi.py"""') == 3
-    assert f"runtime/{paketle.BASLATICI}" == "runtime/PixelKedi.exe"
+    assert iss.count(r'Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"""') == 3
+    # kedi, gömülü Python'un kendi programıyla açılır: adı değiştirilmiş kopya kurulmaz, eskisi silinir
+    assert paketle.BASLATICI == "pythonw.exe" and r'Type: files; Name: "{app}\runtime\PixelKedi.exe"' in iss
+    # açık kedi önce kendi komutuyla kapatılır; zorla sonlandırma yalnızca eski kurulumlar içindir
+    assert iss.count("--kapat") >= 2 and iss.count("taskkill") == 1 and "FileExists(ExpandConstant('{app}\\runtime\\PixelKedi.exe'))" in iss
     for dil in ("Default.isl", r"Languages\Turkish.isl", r"Languages\German.isl"):
         assert dil in iss
 
@@ -102,7 +105,8 @@ def test_derleme_is_akisi():
     adimlar = d["jobs"]["kurulum"]["steps"]
     adlar = [a.get("name") for a in adimlar]
     sira = ["Testler", "Paketle", "Paketi dene", "Kurulum programini derle", "Kurulumu dene", "Guncellemeyi dene",
-            "Sorarak guncellemeyi dene", "Cift acilisi dene", "Kaldirmayi dene", "Yayinla"]
+            "Sorarak guncellemeyi dene", "Cift acilisi dene", "Kaldirmayi dene", "Eski surumun ustune kurmayi dene",
+            "Yayinla"]
     assert [a for a in adlar if a in sira] == sira       # yayın, bütün denemelerden sonra gelir
     yayin = adimlar[adlar.index("Yayinla")]
     assert "success()" in yayin["if"] and "refs/heads/main" in yayin["if"]       # yalnızca main'de ve her şey geçtiyse

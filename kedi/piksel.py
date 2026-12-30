@@ -153,6 +153,25 @@ class Baslik(QWidget):
         self._tut = None
 
 
+AD_ZEMIN = QColor(24, 22, 34, 172)       # kedinin ad etiketi: yarı saydam koyu zemin (arkası hafifçe görünür)
+AD_YAZI = QColor("#fff6e4")
+AD_GOLGE = QColor(16, 13, 24, 210)       # yazının bir piksel altındaki gölge: saydam zeminde de okunur
+
+
+def ad_etiketi(p, kutu, metin, tip):
+    """Kedinin ad etiketini çizer: köşeleri bir piksel kırpık, yarı saydam zemin; açık yazı, altında ince gölge.
+    kutu: QRect (çizim pikseli). Uygulamadaki etiket de düzenleyicinin önizlemesi de bunu kullanır."""
+    x, y, w, h = kutu.x(), kutu.y(), kutu.width(), kutu.height()
+    p.fillRect(QRect(x + 1, y, w - 2, h), AD_ZEMIN)      # (parçalar üst üste binmez: saydam renk koyulaşmasın)
+    p.fillRect(QRect(x, y + 1, 1, h - 2), AD_ZEMIN)
+    p.fillRect(QRect(x + w - 1, y + 1, 1, h - 2), AD_ZEMIN)
+    p.setFont(tip)
+    p.setPen(AD_GOLGE)
+    p.drawText(kutu.translated(0, 1), Qt.AlignCenter, metin)
+    p.setPen(AD_YAZI)
+    p.drawText(kutu, Qt.AlignCenter, metin)
+
+
 def etiket(metin, renk=KREM, sar=False):
     e = QLabel(metin)
     e.setFont(yazi.tip())

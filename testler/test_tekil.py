@@ -83,3 +83,30 @@ def test_baska_surece_dokunulmaz(tmp_path):
         yabanci.kill()
         kilit.close()
     assert not tekil._Dosya._bizim(yabanci.pid) and not tekil._Dosya._bizim(999999999)
+
+
+def test_kapat_komutu(tmp_path):
+    """Kurulum programının kullandığı komut: açık kediyi kapatır, yenisini açmadan çıkar."""
+    import json
+    import os
+    ev = tmp_path / "ev"
+    (ev / ".config" / "pixel-kedi").mkdir(parents=True)
+    (ev / ".config" / "pixel-kedi" / "ayar.json").write_text(json.dumps({"avatar_secildi": True, "guncelleme": "kapali"}), "utf8")
+    ortam = dict(os.environ, HOME=str(ev), XDG_CONFIG_HOME=str(ev / ".config"), QT_QPA_PLATFORM="offscreen")
+    komut = [sys.executable, str(KOK / "pixel_kedi.py")]
+    kedi = subprocess.Popen(komut, env=ortam, cwd=str(KOK), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    pid_dosyasi = ev / ".config" / "pixel-kedi" / tekil.PID_DOSYASI
+    for _ in range(100):                                 # kedi açılıp kilidini alana kadar
+        if tekil._pid_oku(pid_dosyasi) == kedi.pid:
+            break
+        time.sleep(.1)
+    assert tekil._pid_oku(pid_dosyasi) == kedi.pid and kedi.poll() is None
+    time.sleep(1.5)                                      # (döngüsü dönmeye başlasın)
+    t = time.time()
+    kapat = subprocess.run(komut + ["--kapat"], env=ortam, cwd=str(KOK), timeout=30,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert kapat.returncode == 0 and time.time() - t < 10          # yeni kedi açmadan döndü
+    assert kedi.wait(timeout=5) == 0                     # açık kedi kendiliğinden, düzgünce kapandı
+    kapat = subprocess.run(komut + ["--kapat"], env=ortam, cwd=str(KOK), timeout=30,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert kapat.returncode == 0                         # açık kedi yokken de sorunsuz

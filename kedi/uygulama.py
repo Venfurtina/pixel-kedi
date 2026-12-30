@@ -1242,7 +1242,7 @@ class Uygulama:
 
 
 def main():
-    if sys.stderr is None:                 # pythonw ile konsolsuz açıldıysa hataları dosyaya yaz
+    if sys.stderr is None and "--kapat" not in sys.argv:       # pythonw ile konsolsuz açıldıysa hataları dosyaya yaz
         try:
             gunluk = ayarlar._dosya().with_name("kedi.log")
             gunluk.parent.mkdir(parents=True, exist_ok=True)
@@ -1264,6 +1264,8 @@ def main():
         kilit.al()
     except Exception:                          # (kilit kurulamazsa kedi yine de açılır)
         kilit = None
+    if "--kapat" in sys.argv:                  # kurulum programı içindir: açık kediyi kapatır, yenisini açmadan çıkar
+        return
     qapp = QApplication(sys.argv)
     qapp.setApplicationName("Pixel Kedi")
     qapp.setQuitOnLastWindowClosed(False)

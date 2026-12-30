@@ -48,7 +48,7 @@ def kurulum_bicimi():
     Python'uyla gelir) ya da "kaynak" (ZIP ve baslat.bat)."""
     if getattr(sys, "frozen", False):
         return "exe"
-    return "kurulum" if (KOK / "runtime" / "PixelKedi.exe").is_file() else "kaynak"
+    return "kurulum" if (KOK / "runtime" / "pythonw.exe").is_file() else "kaynak"
 KIPLER = ("otomatik", "sor", "kapali")
 BILGI = "surum.json"
 HAZIR = "hazir"
