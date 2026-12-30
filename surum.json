@@ -1,9 +1,9 @@
 {
  "surum": "0.14.4",
  "notlar": {
-  "tr": "Kurulum sadeleşti: kedi artık Python'un kendi imzalı programıyla açılıyor (antivirüs yanlış alarmlarına karşı).",
-  "en": "Simpler install: the cat now runs with Python's own signed program (fewer antivirus false alarms).",
-  "de": "Einfachere Installation: Die Katze läuft jetzt mit Pythons eigenem signierten Programm (weniger Fehlalarme)."
+  "tr": "Kedinin adı her dakika 10 saniye görünür; etiketi daha saydam. Kurulum da sadeleşti (antivirüs yanlış alarmlarına karşı).",
+  "en": "The cat's name shows for 10 seconds every minute on a lighter tag. Simpler install (fewer antivirus false alarms).",
+  "de": "Der Name der Katze erscheint jede Minute 10 Sekunden lang, das Schild ist transparenter. Einfachere Installation."
  },
  "dosyalar": {
   "assets/efektler.json": "af3498f1582c2c224d8816ca37d64c2022cec47060c96153d818a25663d05d1c",
@@ -348,7 +348,7 @@
   "kedi/__init__.py": "0ada95cbdf49efda0f5f53fa983fcc4efd20bc0d413ac33ab07e669c8754bc00",
   "kedi/__main__.py": "5aa3c4058818af05eb5e672440e9342f0744a000a5385961b568eefd6345c3fe",
   "kedi/acilis.py": "6077aeb8d669c7be4a7358e18357ad0fc304b5203e01b76f9f79c2154ce065a6",
-  "kedi/avatar.py": "042cee67dd65dd0de6e5c7833d8fd4b6c3acb56bcbeb737a50a89081855dda41",
+  "kedi/avatar.py": "264b9fba0f61f50f59afe41f420cadcb52cd2bacc2adfbeadd66a54332cec55e",
   "kedi/ayarlar.py": "611661ef8699b8b1a4769f438796b4eb6429ea86c964a33e9efee833bfd13a76",
   "kedi/beyin.py": "623d47aba0db7859d3a4c6778f2384dc1ca89057b5972c3a269bc78946cef233",
   "kedi/dil.py": "a69394737d88b0e04237819db034b807a42fc8857a5dc522eef7fdeab688930a",
@@ -360,14 +360,14 @@
   "kedi/kurtar.py": "ce07af41ec23f85f0dec05b7fd12feedb7f607a9f33bb87a8e7952868b6786f0",
   "kedi/magaza.py": "d1f7fca569e2774b8fcb7edac008ed57f5e204d32b5f3c42301d9f5abe151b2a",
   "kedi/oyuncak.py": "f2b380c82579a5780e15c396a27b8d69aa441d0128cd0ebc7411ea3250a6f2d8",
-  "kedi/pencere.py": "474166958e6a3dfe1aca4a53ef9410cb74d126fcaa26946f75d7d5d5954bb5cb",
+  "kedi/pencere.py": "df48b906374be195f7f3afb82e3cc0002444ce4de361e73bf5c7b12eef6dde45",
   "kedi/pencereler.py": "91f2aba1c587e045ddb98fd234fcc952ac553d402855bc6aed02ab78cd7cb1cb",
-  "kedi/piksel.py": "06eb9d7339e0d5bd010a6ca7f6268a3b6a800bc3e1ed9fd69616c1bc5b2a4a69",
+  "kedi/piksel.py": "7ab75d6292669ecbb17d3f0312560361761df58ab28209d6687e144e445c2d44",
   "kedi/ses.py": "0137c20ddaa7cc8ee98b58f303126976071d38f594a852e9d888df8ffb29e3ae",
   "kedi/sprite.py": "db900235fe0a58af6b33060ff589558e89d9d7d2c5f9bfc8d024c633a5bed479",
   "kedi/tanilama.py": "39370805936b0a27a57eae0ae5e05a779b6aa4897c8a72c2bb6d842bcdb91a7f",
   "kedi/tekil.py": "38e0d0a28164b1ea9df1ec0336cd520908c81d5ea355a477868f8b56e95e48c7",
-  "kedi/uygulama.py": "7e8c51d7f133c75ff57a33c8304f82ffd487be0ed01e35ae6a71f8b6b77a50d8",
+  "kedi/uygulama.py": "6fe820362fc3ac36b5a975f64b33d88f38f6a9be5272934cf064f802d0724aa7",
   "kedi/yazi.py": "79a7e5d840cb6a4e60f2090ef2455707a1a47455dbcfb9b9a177d5f88619bbb6",
   "pixel_kedi.py": "f335f1cccc4500d5cfdaf87d3437a6412beb3a22b08224547d4106dbf59089c3",
   "requirements.txt": "6bd740cdead2ffcf7feb5ad5a2bab93fe421721c586955c417e91301cdca0feb"

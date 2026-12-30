@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QFontMetrics, QPainter
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLineEdit, QSizePolicy, QWidget
 
 from . import ayarlar, dil, yazi
-from .piksel import KONTUR, KREM, PX, SARI, SOLUK, PikselDugme, PikselPencere, cerceve
+from .piksel import KONTUR, KREM, PX, SARI, SOLUK, PikselDugme, PikselPencere, ad_etiketi, cerceve
 from .piksel import etiket as yazi_etiketi
 from .sprite import Sprite, renkler
 
@@ -142,13 +142,7 @@ class Onizleme(QWidget):
             gw, gh = m.horizontalAdvance(self.ad) + 10, m.height() + 2
             gx = round(min(max(x0 + (ox + w / 2) * b - gw / 2, ic.left() + 2), ic.right() - gw - 1))
             gy = max(ic.top() + 2, round(ic.top() + (oy - UST_KES) * b) - gh - 3)
-            kutu_ = QRect(gx, gy, gw, gh)
-            p.fillRect(kutu_, QColor(28, 24, 36, 235))
-            p.setPen(QColor(120, 110, 140))
-            p.drawRect(kutu_.adjusted(0, 0, -1, -1))
-            p.setFont(f)
-            p.setPen(QColor("#fff6e4"))
-            p.drawText(kutu_, Qt.AlignCenter, self.ad)
+            ad_etiketi(p, QRect(gx, gy, gw, gh), self.ad, f)
         p.end()
 
 

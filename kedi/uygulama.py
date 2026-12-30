@@ -1242,7 +1242,7 @@ class Uygulama:
 
 
 def main():
-    if sys.stderr is None:                 # pythonw ile konsolsuz açıldıysa hataları dosyaya yaz
+    if sys.stderr is None and "--kapat" not in sys.argv:       # pythonw ile konsolsuz açıldıysa hataları dosyaya yaz
         try:
             gunluk = ayarlar._dosya().with_name("kedi.log")
             gunluk.parent.mkdir(parents=True, exist_ok=True)

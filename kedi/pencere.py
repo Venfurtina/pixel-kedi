@@ -14,6 +14,7 @@ from PySide6.QtWidgets import QWidget
 
 from . import dil, yazi
 from .dunya import gorunus
+from .piksel import ad_etiketi
 
 TUVAL = (100, 96)        # kedi penceresinin boyu (sprite pikseli); üstte efektler için boşluk var
 AYAK = (50, 94)          # kedinin ayak ucunun penceredeki yeri
@@ -26,6 +27,8 @@ PUF_FPS, PUF_KARE = 14, 6
 X11 = sys.platform.startswith("linux")
 KIRINTI = ("#efe9da", "#bdb6a6", "#8d8678", "#5d584f")     # törpülenen yerden dökülen parçaların tonları
 AD_SURESI = 2.5          # fare kedinin üstüne gelince adının göründüğü süre (saniye)
+AD_ARASI = 60.           # ad kendiliğinden bu kadar saniyede bir görünür...
+AD_GORUNME = 10.         # ...ve bu kadar saniye kalır
 
 
 def isik_ciz(p, yer, katmanlar, duzey):
@@ -97,13 +100,14 @@ class KediPenceresi(Katman):
         self._bas = (0., None)
         self._isik = (0, 0)                # ateşten aldığı ışık: (taraf, düzey)
         self._ad_bitis = 0.                # ad etiketi bu ana kadar görünür
+        self._ad_sonraki = time.perf_counter() + 6.     # adın kendiliğinden bir sonraki görünme anı
         self._ad_kutu = None               # etiketin penceredeki yeri (sprite pikseli) ya da None
         self._ad_metin = ""                # etikette yazan ad (sığmıyorsa kısaltılmış)
         self._ustunde = False
 
     def ad_goster(self, sure=AD_SURESI):
         """Kedinin adını başının üstünde kısa süre gösterir."""
-        self._ad_bitis = time.perf_counter() + sure
+        self._ad_bitis = max(self._ad_bitis, time.perf_counter() + sure)
         self._imza = None
 
     def _ad_yazi(self):
@@ -132,6 +136,9 @@ class KediPenceresi(Katman):
             self.ad_goster()
         self._ustunde = k.ustunde
         isim = self.kayit.al("ad")
+        if isim and time.perf_counter() >= self._ad_sonraki:      # her dakika bir kez ad kendiliğinden görünür
+            self._ad_sonraki = time.perf_counter() + AD_ARASI
+            self.ad_goster(AD_GORUNME)
         self._ad_kutu = None
         if isim and not k.gorunmez and time.perf_counter() < self._ad_bitis:
             s = self.app.s
@@ -176,17 +183,11 @@ class KediPenceresi(Katman):
             x, y, _, _ = self._efekt_yeri(e)
             p.setOpacity(1. if e[0] == "bpuf" else max(0., min(1., e[4] / .12, (e[5] - e[4]) / .45)))
             p.drawPixmap(QPointF(x * s, y * s), pm)
-        if self._ad_kutu is not None:                # ad etiketi: koyu zemin üstünde açık yazı
+        if self._ad_kutu is not None:                # ad etiketi: yarı saydam zemin üstünde açık yazı
             gx, gy, gw, gh = self._ad_kutu
-            kutu = QRectF(round(gx * s), round(gy * s), round(gw * s), round(gh * s))
             p.setOpacity(1.)
             p.setRenderHint(QPainter.Antialiasing, False)
-            p.fillRect(kutu, QColor(28, 24, 36, 235))
-            p.setPen(QPen(QColor(120, 110, 140), 1))
-            p.drawRect(kutu.adjusted(0, 0, -1, -1))
-            p.setFont(self._ad_yazi())
-            p.setPen(QColor("#fff6e4"))
-            p.drawText(kutu, Qt.AlignCenter, self._ad_metin)
+            ad_etiketi(p, QRect(round(gx * s), round(gy * s), round(gw * s), round(gh * s)), self._ad_metin, self._ad_yazi())
         p.end()
 
     # --- fare: basılı tutup sürükleyince enseden yakalar, tek tık miyavlatır, çift tık oyuncak atar

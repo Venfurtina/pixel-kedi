@@ -121,7 +121,7 @@ tipiyledir (halka menü ve kedinin ad etiketi de).
 
 | Seçim | Seçenekler |
 | --- | --- |
-| Ad | En çok 16 harf; fare kedinin üstüne gelince başının üstünde görünür |
+| Ad | En çok 16 harf; başının üstünde yarı saydam bir etikette görünür: her dakika 10 saniye kendiliğinden, bir de fare kedinin üstüne gelince |
 | Renk | Siyah, turuncu tekir, gri tekir, smokin, beyaz, kahverengi tekir, krem |
 | Yaş | Yetişkin · **Yavru** (küçük gövde, koca kafa; daha oyuncudur: çok daha sık delirir, fareyi daha çok kovalar) |
 | Gözler | İki gözü görüyor · **Tek gözlü** (bir gözü kapanmış, üstünde yara izi) · **Görmüyor** (gözlerin yerinde, kürkün koyu tonlarıyla çizilmiş hafif birer çukur) |
