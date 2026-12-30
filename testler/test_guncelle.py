@@ -476,11 +476,11 @@ def test_pencereler_ekran_nesnesini_baglamaz():
 
 
 def test_ad_etiketi_dakikada_bir_gorunur(uygulama):
-    """Kedinin adı her dakika 10 saniye kendiliğinden görünür; etiketin zemini yarı saydamdır."""
+    """Kedinin adı her dakika 10 saniye kendiliğinden görünür, fare üstüne gelince görünmez; zemini yarı saydamdır."""
     import time
     from kedi import pencere, piksel
     u, kok, olay, monkeypatch, qapp = uygulama
-    assert (pencere.AD_ARASI, pencere.AD_GORUNME) == (60., 10.) and pencere.AD_SURESI < pencere.AD_GORUNME
+    assert (pencere.AD_ARASI, pencere.AD_GORUNME) == (60., 10.)
     assert 130 <= piksel.AD_ZEMIN.alpha() <= 200         # eskisi (235) neredeyse opaktı
     kw = u.kw
     u.ana.yaz("ad", "Zeytin")
@@ -497,15 +497,15 @@ def test_ad_etiketi_dakikada_bir_gorunur(uygulama):
     simdi = time.perf_counter()
     assert kw._ad_kutu is not None and kw._ad_metin == "Zeytin"
     assert 9. < kw._ad_bitis - simdi <= 10. and 59. < kw._ad_sonraki - simdi <= 60.
-    kw.ad_goster()                                       # fareyle üstüne gelmek süreyi kısaltmaz
-    assert kw._ad_bitis - time.perf_counter() > 9.
     kw.grab()                                            # çizim yolu hatasız
     kw._ad_bitis = 0.                                    # süresi doldu: bir sonraki dakikaya kadar görünmez
     kw.guncelle()
     assert kw._ad_kutu is None and kw._ad_sonraki - time.perf_counter() > 59.
-    kw.ad_goster()                                       # fareyle üstüne gelince yine kısa süre görünür
-    kw.guncelle()
-    assert kw._ad_kutu is not None and kw._ad_bitis - time.perf_counter() < 3.
+    for ustunde in (True, False, True):                  # fare kedinin üstüne gelip gidince ad görünmez
+        u.kedi.ustunde = ustunde
+        kw.guncelle()
+        assert kw._ad_kutu is None and kw._ad_bitis == 0.
+    u.kedi.ustunde = False
     u.ana.yaz("ad", "")                                  # adı olmayan kedide etiket yok
     kw._ad_sonraki = 0.
     kw.guncelle()
