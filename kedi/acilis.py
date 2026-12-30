@@ -1,0 +1,72 @@
+"""Windows açılışında kendiliğinden başlama (kullanıcının "Run" kayıt anahtarı; yönetici izni gerekmez)."""
+import sys
+from pathlib import Path
+
+ANAHTAR = r"Software\Microsoft\Windows\CurrentVersion\Run"
+AD = "PixelKedi"
+
+
+def destekli():
+    return sys.platform == "win32"
+
+
+def parcalar():
+    """Kediyi başlatan program ve argümanları: derlenmiş .exe ise kendisi, değilse pythonw + pixel_kedi.py."""
+    if getattr(sys, "frozen", False):
+        return sys.executable, []
+    kok = Path(__file__).resolve().parent.parent
+    py = Path(sys.executable)
+    pyw = py.with_name("pythonw.exe")
+    return str(pyw if pyw.exists() else py), [str(kok / "pixel_kedi.py")]
+
+
+def komut():
+    """Aynı şey, tek satırlık komut olarak (Windows açılış kaydına yazılır)."""
+    program, arg = parcalar()
+    return " ".join(f'"{x}"' for x in [program] + arg)
+
+
+def _winreg():
+    import winreg
+    return winreg
+
+
+def kayitli():
+    """Kayıtlı komut (yoksa None)."""
+    if not destekli():
+        return None
+    w = _winreg()
+    try:
+        with w.OpenKey(w.HKEY_CURRENT_USER, ANAHTAR) as k:
+            return w.QueryValueEx(k, AD)[0]
+    except OSError:
+        return None
+
+
+def acik():
+    return kayitli() is not None
+
+
+def ayarla(ac):
+    if not destekli():
+        return False
+    w = _winreg()
+    try:
+        with w.OpenKey(w.HKEY_CURRENT_USER, ANAHTAR, 0, w.KEY_SET_VALUE) as k:
+            if ac:
+                w.SetValueEx(k, AD, 0, w.REG_SZ, komut())
+            else:
+                try:
+                    w.DeleteValue(k, AD)
+                except FileNotFoundError:
+                    pass
+        return True
+    except OSError:
+        return False
+
+
+def guncelle():
+    """Açıksa ve klasör taşınmış ya da .exe'ye geçilmişse komutu tazeler."""
+    eski = kayitli()
+    if eski is not None and eski != komut():
+        ayarla(True)

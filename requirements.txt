@@ -1,0 +1,2 @@
+PySide6-Essentials>=6.5
+python-xlib; sys_platform == "linux"

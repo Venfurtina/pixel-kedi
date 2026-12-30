@@ -1,0 +1,277 @@
+"""Kendiliğinden güncelleme: yeni sürümü denetler, indirir, doğrular ve uygulamanın dosyalarını değiştirir.
+
+Kaynak tek bir yerdir: uygulamanın herkese açık GitHub deposu. Oradan yalnızca iki şey indirilir:
+`surum.json` (sürüm numarası ve her dosyanın SHA-256 özeti) ve deponun ZIP arşivi. Hiçbir kimlik
+bilgisi gönderilmez; istekte kullanıcıya ya da bilgisayara ait bir bilgi yoktur.
+
+Kurulum sırası:
+1. denetle(): surum.json indirilir; sürüm şimdikinden yeniyse sürer.
+2. hazirla(): arşiv indirilir. Arşivin kendi surum.json'undaki her dosya özetiyle karşılaştırılır;
+   biri bile tutmazsa hiçbir şeye dokunulmaz. Dosyalar `.guncelleme/hazir` klasörüne açılır.
+3. uygula(): değişecek dosyaların yedeği alınır, yeni dosyalar yerine konur. Yalnızca surum.json'da
+   sayılan dosyalara dokunulur; `.venv`, ayarlar ve kullanıcının öbür dosyaları yerinde kalır.
+   Yarıda bir şey ters giderse yedekten geri alınır.
+4. Uygulama yeniden başlar. Yeni sürüm açılamazsa bir sonraki açılışta eski sürüm geri gelir
+   (kedi/kurtar.py) ve o sürüm bir daha kendiliğinden kurulmaz.
+
+Güvenlik sınırı: güncelleme, o depoya konan kodu bu bilgisayarda çalıştırır. Özetler indirmenin
+bozulmadığını doğrular; deponun kendisine güvenmek gerekir. Bu yüzden kip ayarı vardır
+(kendiliğinden / önce sor / kapalı; varsayılan: önce sor).
+
+Derlenmiş Pixelcat.exe kendi dosyalarını değiştiremez: orada yalnızca yeni sürüm olduğu bildirilir."""
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from . import SURUM, kurtar
+
+SAHIP, DEPO, DAL = "Venfurtina", "pixel-kedi", "main"
+BILGI_URL = f"https://raw.githubusercontent.com/{SAHIP}/{DEPO}/{DAL}/surum.json"
+ARSIV_URL = f"https://codeload.github.com/{SAHIP}/{DEPO}/zip/refs/heads/{DAL}"
+SAYFA_URL = f"https://github.com/{SAHIP}/{DEPO}"
+IZINLI = ("https://raw.githubusercontent.com/", "https://codeload.github.com/")      # başka hiçbir yere bağlanılmaz
+KOK = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+KURULABILIR = not getattr(sys, "frozen", False)       # derlenmiş .exe kendi dosyalarını değiştiremez
+KIPLER = ("otomatik", "sor", "kapali")
+BILGI = "surum.json"
+HAZIR = "hazir"
+EN_COK_BILGI, EN_COK_ARSIV, EN_COK_TEK, EN_COK_SAYI = 2 << 20, 60 << 20, 8 << 20, 5000
+DENETIM_ARASI = 6 * 3600      # açık kaldığı sürece kaç saniyede bir yeniden denetlenir
+ONAY_SURESI = 3.              # yeni sürüm bu kadar saniye sorunsuz çalışınca kurulum onaylanır
+
+
+class GuncellemeHatasi(Exception):
+    pass
+
+
+def surum_sayi(s):
+    """ "0.13.0" -> (0, 13, 0); geçersizse None."""
+    try:
+        p = tuple(int(x) for x in str(s).split("."))
+    except ValueError:
+        return None
+    return p if 1 <= len(p) <= 4 and all(0 <= x < 10 ** 6 for x in p) else None
+
+
+def yeni_mi(surum, simdiki=SURUM):
+    a, b = surum_sayi(surum), surum_sayi(simdiki)
+    return a is not None and b is not None and a > b
+
+
+def bilgi_coz(veri):
+    """surum.json içeriğini doğrular: {"surum", "dosyalar": {yol: sha256}, "notlar": {dil: metin}}"""
+    try:
+        b = json.loads(veri.decode("utf8") if isinstance(veri, (bytes, bytearray)) else veri)
+    except (ValueError, UnicodeDecodeError) as e:
+        raise GuncellemeHatasi("sürüm bilgisi okunamadı") from e
+    dosyalar = b.get("dosyalar") if isinstance(b, dict) else None
+    if not isinstance(dosyalar, dict) or surum_sayi(b.get("surum")) is None or not 0 < len(dosyalar) <= EN_COK_SAYI:
+        raise GuncellemeHatasi("sürüm bilgisi geçersiz")
+    for yol, ozet in dosyalar.items():
+        if not kurtar.guvenli(yol) or yol == BILGI:
+            raise GuncellemeHatasi(f"güvenli olmayan dosya yolu: {yol!r}")
+        if not isinstance(ozet, str) or len(ozet) != 64 or any(h not in "0123456789abcdef" for h in ozet):
+            raise GuncellemeHatasi(f"geçersiz özet: {yol}")
+    notlar = b.get("notlar") if isinstance(b.get("notlar"), dict) else {}
+    return dict(surum=str(b["surum"]), dosyalar=dict(dosyalar),
+                notlar={str(k): str(v)[:400] for k, v in notlar.items() if isinstance(v, str)})
+
+
+def indir(url, en_cok, sure=20.):
+    """İzinli bir adresten en çok `en_cok` bayt indirir."""
+    if not url.startswith(IZINLI):
+        raise GuncellemeHatasi("izinli olmayan adres")
+    istek = urllib.request.Request(url, headers={"User-Agent": "pixel-kedi-guncelleme", "Cache-Control": "no-cache"})
+    try:
+        with urllib.request.urlopen(istek, timeout=sure) as yanit:
+            if not yanit.geturl().startswith(IZINLI):            # (yönlendirme de izinli adreste kalmalı)
+                raise GuncellemeHatasi("izinli olmayan adrese yönlendirme")
+            veri = yanit.read(en_cok + 1)
+    except GuncellemeHatasi:
+        raise
+    except Exception as e:                               # ağ yok, engelli, zaman aşımı, 404...
+        raise GuncellemeHatasi(f"indirilemedi: {type(e).__name__}: {e}") from e
+    if len(veri) > en_cok:
+        raise GuncellemeHatasi("indirilen dosya beklenenden büyük")
+    return veri
+
+
+def denetle(kok=None, simdiki=None, indiren=None):
+    """Yeni bir sürüm varsa bilgisini, yoksa None döndürür. (Açılamadığı için geri alınmış sürüm atlanır.)"""
+    bilgi = bilgi_coz((indiren or indir)(BILGI_URL, EN_COK_BILGI))
+    if not yeni_mi(bilgi["surum"], simdiki or SURUM):
+        return None
+    atla = kurtar.oku(Path(kok or KOK) / kurtar.CALISMA / kurtar.ATLA)
+    if isinstance(atla, dict) and atla.get("surum") == bilgi["surum"]:
+        return None
+    return bilgi
+
+
+def _ozet(yol):
+    h = hashlib.sha256()
+    with open(yol, "rb") as f:
+        for parca in iter(lambda: f.read(1 << 16), b""):
+            h.update(parca)
+    return h.hexdigest()
+
+
+def hazirla(kok=None, simdiki=None, indiren=None):
+    """Arşivi indirir, her dosyayı özetine göre doğrular ve hazırlık klasörüne açar. (bilgi, klasör) döndürür.
+    Yalnızca arşivin kendi surum.json'unda sayılan dosyalar açılır; arşivdeki başka hiçbir şey yazılmaz."""
+    simdiki = simdiki or SURUM
+    arsiv = (indiren or indir)(ARSIV_URL, EN_COK_ARSIV, 180.)
+    hazir = Path(kok or KOK) / kurtar.CALISMA / HAZIR
+    shutil.rmtree(hazir, ignore_errors=True)
+    try:
+        with zipfile.ZipFile(io.BytesIO(arsiv)) as z:
+            kokler = {ad.split("/", 1)[0] for ad in z.namelist()}
+            if len(kokler) != 1:
+                raise GuncellemeHatasi("arşivin düzeni beklenen gibi değil")
+            on = kokler.pop() + "/"
+            try:
+                ham = z.read(on + BILGI)
+            except KeyError as e:
+                raise GuncellemeHatasi("arşivde sürüm bilgisi yok") from e
+            bilgi = bilgi_coz(ham)
+            if not yeni_mi(bilgi["surum"], simdiki):
+                raise GuncellemeHatasi("arşivdeki sürüm şimdikinden yeni değil")
+            for yol, ozet in bilgi["dosyalar"].items():
+                try:
+                    kayit = z.getinfo(on + yol)
+                except KeyError as e:
+                    raise GuncellemeHatasi(f"arşivde yok: {yol}") from e
+                if kayit.file_size > EN_COK_TEK:
+                    raise GuncellemeHatasi(f"dosya beklenenden büyük: {yol}")
+                veri = z.read(kayit)
+                if hashlib.sha256(veri).hexdigest() != ozet:
+                    raise GuncellemeHatasi(f"özet tutmuyor: {yol}")
+                hedef = hazir / yol
+                hedef.parent.mkdir(parents=True, exist_ok=True)
+                hedef.write_bytes(veri)
+            (hazir / BILGI).write_bytes(ham)
+    except (zipfile.BadZipFile, OSError) as e:
+        shutil.rmtree(hazir, ignore_errors=True)
+        raise GuncellemeHatasi(f"arşiv açılamadı: {type(e).__name__}: {e}") from e
+    except GuncellemeHatasi:
+        shutil.rmtree(hazir, ignore_errors=True)
+        raise
+    return bilgi, hazir
+
+
+def kitaplik_gerekli(bilgi, kok=None):
+    """Yeni sürüm başka kitaplıklar istiyor mu (requirements.txt değişmiş mi)?"""
+    ozet = bilgi["dosyalar"].get("requirements.txt")
+    yerel = Path(kok or KOK) / "requirements.txt"
+    return ozet is not None and (not yerel.is_file() or _ozet(yerel) != ozet)
+
+
+def kitaplik_kur(dosya):
+    """Yeni sürümün istediği kitaplıkları kurar (dosyalara dokunulmadan önce; kurulamazsa güncelleme yapılmaz)."""
+    bayrak = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        s = subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-r", str(dosya)],
+                           capture_output=True, timeout=1200, creationflags=bayrak)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise GuncellemeHatasi(f"kitaplıklar kurulamadı: {type(e).__name__}") from e
+    if s.returncode != 0:
+        raise GuncellemeHatasi("kitaplıklar kurulamadı")
+
+
+def indir_ve_hazirla(kok=None, simdiki=None, indiren=None, kur=None):
+    """Arşivi indirip doğrular; yeni sürüm başka kitaplık istiyorsa onları da kurar. (bilgi, klasör) döndürür.
+    Uygulamanın dosyalarına dokunmaz; ağ ve kurulum uzun sürebileceğinden ayrı bir iş parçacığında çalışır."""
+    bilgi, hazir = hazirla(kok, simdiki, indiren)
+    if kitaplik_gerekli(bilgi, kok):
+        try:
+            (kur or kitaplik_kur)(hazir / "requirements.txt")
+        except Exception:
+            shutil.rmtree(hazir, ignore_errors=True)
+            raise
+    return bilgi, hazir
+
+
+def _yerlestir(kaynak, hedef):
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    gecici = hedef.with_name(hedef.name + ".yeni")
+    shutil.copyfile(kaynak, gecici)
+    for deneme in range(5):                              # (dosya o an açıksa Windows izin vermez: kısa aralarla yeniden dener)
+        try:
+            os.replace(gecici, hedef)
+            return
+        except PermissionError:
+            if deneme == 4:
+                gecici.unlink(missing_ok=True)
+                raise
+            time.sleep(.3)
+
+
+def uygula(bilgi, hazir, kok=None):
+    """Hazırlanmış dosyaları yerine koyar. Önce yedek alır; bir şey ters giderse her şeyi geri alır."""
+    kok, hazir = Path(kok or KOK), Path(hazir)
+    eski = kurtar.oku(kok / BILGI)
+    eski = eski if isinstance(eski, dict) and isinstance(eski.get("dosyalar"), dict) else {}
+    degisen, eklenen = [], []
+    for yol, ozet in bilgi["dosyalar"].items():
+        hedef = kok / yol
+        if not hedef.is_file():
+            eklenen.append(yol)
+        elif _ozet(hedef) != ozet:
+            degisen.append(yol)
+    # yalnızca bir önceki sürümün kurduğu, yenisinde artık olmayan dosyalar silinir
+    silinecek = [y for y in eski.get("dosyalar", {}) if y not in bilgi["dosyalar"] and kurtar.guvenli(y)
+                 and y != BILGI and (kok / y).is_file()]
+    c = kok / kurtar.CALISMA
+    yedek = c / kurtar.YEDEK
+    shutil.rmtree(yedek, ignore_errors=True)
+    yedeklenen = degisen + silinecek + ([BILGI] if (kok / BILGI).is_file() else [])
+    try:
+        for yol in yedeklenen:
+            (yedek / yol).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(kok / yol, yedek / yol)
+        kurtar.yaz(c / kurtar.ISLEM, dict(onceki=eski.get("surum") or SURUM, yeni=bilgi["surum"], yedek=yedeklenen,
+                                         eklenen=eklenen + ([] if (kok / BILGI).is_file() else [BILGI])))
+    except OSError as e:
+        shutil.rmtree(yedek, ignore_errors=True)
+        raise GuncellemeHatasi(f"yedek alınamadı: {type(e).__name__}: {e}") from e
+    try:
+        for yol in degisen + eklenen:
+            _yerlestir(hazir / yol, kok / yol)
+        for yol in silinecek:
+            (kok / yol).unlink()
+        _yerlestir(hazir / BILGI, kok / BILGI)
+        kurtar.yaz(c / kurtar.DENEME, dict(yeni=bilgi["surum"], deneme=0))
+    except Exception as e:
+        kurtar.geri_al(kok, atla=False)                  # (geçici bir engel olabilir: sürüm atlanmaz, sonra yeniden denenir)
+        raise GuncellemeHatasi(f"dosyalar yerine konamadı: {type(e).__name__}: {e}") from e
+    shutil.rmtree(hazir, ignore_errors=True)
+    return dict(degisen=len(degisen), eklenen=len(eklenen), silinen=len(silinecek))
+
+
+def onayla(kok=None):
+    """Yeni sürüm sorunsuz açıldı: yedekler ve kayıtlar silinir. Yeni kurulmuş sürümü ya da None döndürür."""
+    c = Path(kok or KOK) / kurtar.CALISMA
+    deneme = kurtar.oku(c / kurtar.DENEME)
+    if not isinstance(deneme, dict):
+        return None
+    for ad in (kurtar.DENEME, kurtar.ISLEM):
+        try:
+            (c / ad).unlink()
+        except OSError:
+            pass
+    shutil.rmtree(c / kurtar.YEDEK, ignore_errors=True)
+    shutil.rmtree(c / HAZIR, ignore_errors=True)
+    return deneme.get("yeni")
+
+
+def geri_alinan(kok=None):
+    """Açılamadığı için geri alınmış (ve artık atlanan) sürüm, varsa."""
+    atla = kurtar.oku(Path(kok or KOK) / kurtar.CALISMA / kurtar.ATLA)
+    return atla.get("surum") if isinstance(atla, dict) else None
