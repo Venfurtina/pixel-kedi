@@ -107,6 +107,11 @@ def paket():
     if c.returncode != 0:
         kal("Paket denemesi", f"gömülü Python uygulamayı yükleyemedi\n{c.stderr[-1500:]}")
     bildir("Paket denemesi", "gömülü Python uygulamayı yükledi: " + c.stdout.strip())
+    c2 = subprocess.run([str(PAKET / "runtime" / "python.exe"), "-c",
+                         "from kedi import acilis; print(acilis.simgeleri_yenile())"],
+                        capture_output=True, text=True, cwd=str(PAKET), encoding="utf8", errors="replace")
+    if c2.returncode != 0 or c2.stdout.strip() != "True":
+        kal("Paket denemesi", f"kısayol simgeleri yenilenemedi\n{c2.stdout}{c2.stderr[-800:]}")
     if " kurulum " not in f" {c.stdout} ":
         kal("Paket denemesi", "kurulum biçimi 'kurulum' olarak algılanmadı: " + c.stdout.strip())
     ayar_yaz(guncelleme="kapali")

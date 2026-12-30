@@ -1,14 +1,14 @@
 {
- "surum": "0.14.1",
+ "surum": "0.14.2",
  "notlar": {
-  "tr": "Kurulan klasör sadeleşti: belgeler, araçlar ve testler artık kurulmuyor.",
-  "en": "Leaner install: docs, tools and tests are no longer installed.",
-  "de": "Schlankere Installation: Doku, Werkzeuge und Tests werden nicht mehr installiert."
+  "tr": "Yeni, daha sevimli uygulama simgesi.",
+  "en": "A new, cuter app icon.",
+  "de": "Ein neues, niedlicheres App-Symbol."
  },
  "dosyalar": {
   "assets/efektler.json": "af3498f1582c2c224d8816ca37d64c2022cec47060c96153d818a25663d05d1c",
   "assets/efektler.png": "48216581d9a15b8a491de7a551236a6ebc3d4006d0a4e6c31e8b38cb27fdd690",
-  "assets/kedi.ico": "341cf4f192b40bd2ce8115058dec31fadeeb6bc45e8434fc24d5c658e63d1ae9",
+  "assets/kedi.ico": "c7a4289cc72c23f6873b5621019cf1b45fc3ef4691efbbb4cbe4dccf2bf8f38d",
   "assets/miyv1.wav": "6259b7ee24248b4127e683893772e9ec272fb1ca61156875bdb8236c6578ed1c",
   "assets/miyv2.wav": "b3025770a5e4104654d11c2f07e3596616bfda4934cad18487a4e68d2c5ebaca",
   "assets/miyv3.wav": "46fe7cca30a11d2991ddd4d55231f151c1145637e97e3921dd3c392c9a6ff724",
@@ -345,15 +345,15 @@
   "deneme_modu.bat": "4fd1cb3fdb255e73a722eeb1e0ac63edb7c46b21067429c7683580af83b0a913",
   "exe_yap.bat": "a55ed074813b25d20ce7d475915c66e922e13bff176e66ce639c248ec693a4c7",
   "hata_goster.bat": "ee208adae960884bb08c915e7244d243b605003a99c6c7830fbf3e0696f526b7",
-  "kedi/__init__.py": "7405bbd5c0ce09c866f4e5a84ce60b45b05718e0c54262c32718a9a436a10e6b",
+  "kedi/__init__.py": "103b1bcebba6559867ecd61136261bff6c985fed98d2ff3aad696bcc62c2f8f2",
   "kedi/__main__.py": "5aa3c4058818af05eb5e672440e9342f0744a000a5385961b568eefd6345c3fe",
-  "kedi/acilis.py": "5efa3d46170326a9fab2b083bebb29bc0b20e77d7b462557b572b2f02c1065cb",
+  "kedi/acilis.py": "210410da8a9fee9c4d6cd00b11ffd326fa6fd2ac15e8417d89d650016e594409",
   "kedi/avatar.py": "042cee67dd65dd0de6e5c7833d8fd4b6c3acb56bcbeb737a50a89081855dda41",
   "kedi/ayarlar.py": "611661ef8699b8b1a4769f438796b4eb6429ea86c964a33e9efee833bfd13a76",
   "kedi/beyin.py": "623d47aba0db7859d3a4c6778f2384dc1ca89057b5972c3a269bc78946cef233",
   "kedi/dil.py": "a69394737d88b0e04237819db034b807a42fc8857a5dc522eef7fdeab688930a",
   "kedi/dunya.py": "a07fa7a6ba9d9c0842415670fee87c40a7bf095771f5b3e33ccb07909ad4599d",
-  "kedi/guncelle.py": "3812a3d69d44cef430d860030b1a767e6e4bede68dc83e603835a45aa05c415a",
+  "kedi/guncelle.py": "145c8a5a73b8bb3f92206eaebe62dbfa2a90fd7c9e9166dc7983d3256ce5ae21",
   "kedi/guncelle_pencere.py": "541743d0f60206b0cf90084b5280f60135c37f14753bafd21a704c86b561484a",
   "kedi/halka.py": "8666a11d37a478fb78793ea4d5c412df6dc2faaf241f8fe802f5e524e9a1a352",
   "kedi/kisayol.py": "0d1e0f3d9dbf465c7556b42b0f18eab212f9e89397d6bfa86e23a90ea03ee9fa",
@@ -366,7 +366,7 @@
   "kedi/ses.py": "0137c20ddaa7cc8ee98b58f303126976071d38f594a852e9d888df8ffb29e3ae",
   "kedi/sprite.py": "db900235fe0a58af6b33060ff589558e89d9d7d2c5f9bfc8d024c633a5bed479",
   "kedi/tanilama.py": "39370805936b0a27a57eae0ae5e05a779b6aa4897c8a72c2bb6d842bcdb91a7f",
-  "kedi/uygulama.py": "3916199cc2868512002ba612847b558fcdf5452f4c81783bd44a2d25027426bd",
+  "kedi/uygulama.py": "e3b292ae934e075be1ddfcb3b57f9af8e7af86b29cec26cee0cf50340e413ebf",
   "kedi/yazi.py": "79a7e5d840cb6a4e60f2090ef2455707a1a47455dbcfb9b9a177d5f88619bbb6",
   "pixel_kedi.py": "43d227081cfc6a62188ff9365d4ac4fa51f947f39937c523ddd24bd69b3de21f",
   "requirements.txt": "6bd740cdead2ffcf7feb5ad5a2bab93fe421721c586955c417e91301cdca0feb"
