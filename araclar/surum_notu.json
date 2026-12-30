@@ -1,5 +1,5 @@
 {
- "tr": "Kedinin adı her dakika 10 saniye görünür; etiketi daha saydam. Kurulum da sadeleşti (antivirüs yanlış alarmlarına karşı).",
- "en": "The cat's name shows for 10 seconds every minute on a lighter tag. Simpler install (fewer antivirus false alarms).",
- "de": "Der Name der Katze erscheint jede Minute 10 Sekunden lang, das Schild ist transparenter. Einfachere Installation."
+ "tr": "Kedinin adı artık yalnızca dakikada bir, 10 saniye görünür; fare üstüne gelince görünmez.",
+ "en": "The cat's name now shows only once a minute for 10 seconds, no longer on hover.",
+ "de": "Der Name der Katze erscheint nur noch einmal pro Minute für 10 Sekunden, nicht mehr beim Überfahren."
 }

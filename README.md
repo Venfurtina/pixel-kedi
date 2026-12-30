@@ -23,8 +23,9 @@ korudu" diyebilir. **Ek bilgi → Yine de çalıştır** ile geçilir; bir kez s
 
 **Antivirüs uyarısı:** Program imzasız ve az bilindiği için bazı antivirüsler (Bitdefender gibi)
 sezgisel olarak engelleyebilir. Bu bir yanlış alarmdır, ama kalıcı çözümü ancak antivirüs
-üreticisinden gelir: kurulum dosyasını üreticiye "yanlış alarm" olarak bildirmek (Bitdefender için
-<https://www.bitdefender.com/submit/>) ya da programı bir kod imzalama sertifikasıyla imzalamak.
+üreticisinden gelir: kurulum dosyasını üreticiye "yanlış alarm" (false positive) olarak bildirmek
+(Bitdefender için <https://www.bitdefender.com/consumer/support/answer/29358/>; onaylanırsa birkaç saat
+içinde düzeltilir) ya da programı bir kod imzalama sertifikasıyla imzalamak.
 Uygulama şüphe çeken davranışlardan kaçınacak şekilde kurulur: kedi, gömülü Python'un kendi imzalı
 programıyla (`runtime\pythonw.exe`) açılır; bu dosyanın adı değiştirilmez, kopyası alınmaz. Görev
 Yöneticisi'nde kedi bu yüzden `pythonw.exe` adıyla görünür.
@@ -121,7 +122,7 @@ tipiyledir (halka menü ve kedinin ad etiketi de).
 
 | Seçim | Seçenekler |
 | --- | --- |
-| Ad | En çok 16 harf; başının üstünde yarı saydam bir etikette görünür: her dakika 10 saniye kendiliğinden, bir de fare kedinin üstüne gelince |
+| Ad | En çok 16 harf; başının üstünde yarı saydam bir etikette, her dakika 10 saniye görünür |
 | Renk | Siyah, turuncu tekir, gri tekir, smokin, beyaz, kahverengi tekir, krem |
 | Yaş | Yetişkin · **Yavru** (küçük gövde, koca kafa; daha oyuncudur: çok daha sık delirir, fareyi daha çok kovalar) |
 | Gözler | İki gözü görüyor · **Tek gözlü** (bir gözü kapanmış, üstünde yara izi) · **Görmüyor** (gözlerin yerinde, kürkün koyu tonlarıyla çizilmiş hafif birer çukur) |
@@ -461,7 +462,7 @@ sonunda bir geçiş ölçütü vardır; karşılanmadan sonraki adıma geçilmez
 
 ### Önce: hazırlık (çevrimiçinden önce)
 
-Yapılanlar (sürüm 0.14.4): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
+Yapılanlar (sürüm 0.14.5): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
 bölünmesi, ilerlemeyi dışa / içe aktarma, tanılama raporu, hızlı gizleme, **avatar düzenleyici**
 (her kullanıcının kendine özgü tek bir kedisi: ad, renk, yaş, göz, kuyruk, kulak; çevrimiçinde
 kedilerin karışmasını azaltır).

@@ -797,7 +797,7 @@ class Uygulama:
             r.yaz("ad", d.ad_metni())
             self._olcek_kur()                        # görünüş değişti: çizim (ve boy, mizaç) yenilenir
             r.pencere._imza = None
-            r.pencere.ad_goster()
+            r.pencere.ad_goster()                    # yeni ad hemen bir kez görünür; sonra yine dakikada bir
             self.tepsi_ikonu()
         ayarlar.kaydet(self.ayar)
 

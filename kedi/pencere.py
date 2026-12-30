@@ -26,9 +26,8 @@ ISIK_OPAK = (.30, .20, .26, .42)
 PUF_FPS, PUF_KARE = 14, 6
 X11 = sys.platform.startswith("linux")
 KIRINTI = ("#efe9da", "#bdb6a6", "#8d8678", "#5d584f")     # törpülenen yerden dökülen parçaların tonları
-AD_SURESI = 2.5          # fare kedinin üstüne gelince adının göründüğü süre (saniye)
-AD_ARASI = 60.           # ad kendiliğinden bu kadar saniyede bir görünür...
-AD_GORUNME = 10.         # ...ve bu kadar saniye kalır
+AD_ARASI = 60.           # kedinin adı bu kadar saniyede bir görünür...
+AD_GORUNME = 10.         # ...ve bu kadar saniye kalır (fare üstüne gelince görünmez)
 
 
 def isik_ciz(p, yer, katmanlar, duzey):
@@ -103,10 +102,9 @@ class KediPenceresi(Katman):
         self._ad_sonraki = time.perf_counter() + 6.     # adın kendiliğinden bir sonraki görünme anı
         self._ad_kutu = None               # etiketin penceredeki yeri (sprite pikseli) ya da None
         self._ad_metin = ""                # etikette yazan ad (sığmıyorsa kısaltılmış)
-        self._ustunde = False
 
-    def ad_goster(self, sure=AD_SURESI):
-        """Kedinin adını başının üstünde kısa süre gösterir."""
+    def ad_goster(self, sure=AD_GORUNME):
+        """Kedinin adını başının üstünde bir süre gösterir (dakikada bir; bir de ad değiştirilince)."""
         self._ad_bitis = max(self._ad_bitis, time.perf_counter() + sure)
         self._imza = None
 
@@ -132,13 +130,10 @@ class KediPenceresi(Katman):
             xs, ys = [AYAK[0] + p[0] for p in k.kirinti], [AYAK[1] + p[1] for p in k.kirinti]
             kutular.append((int(min(xs)) - 1, int(min(ys)) - 1, int(max(xs) - min(xs)) + 5, int(max(ys) - min(ys)) + 5))
         self._isik = (0, 0) if k.gorunmez else self.app.ates_isigi(k)
-        if k.ustunde and not self._ustunde:          # fare kedinin üstüne geldi: adı görünür
-            self.ad_goster()
-        self._ustunde = k.ustunde
         isim = self.kayit.al("ad")
         if isim and time.perf_counter() >= self._ad_sonraki:      # her dakika bir kez ad kendiliğinden görünür
             self._ad_sonraki = time.perf_counter() + AD_ARASI
-            self.ad_goster(AD_GORUNME)
+            self.ad_goster()
         self._ad_kutu = None
         if isim and not k.gorunmez and time.perf_counter() < self._ad_bitis:
             s = self.app.s
