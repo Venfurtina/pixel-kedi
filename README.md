@@ -10,6 +10,8 @@ açık pencerelerin üstüne çıkar, ekranın kenarlarına tırmanır, sıkıl�
 **[PixelKedi-Kurulum.exe dosyasını indir](https://github.com/Venfurtina/pixel-kedi/releases/latest/download/PixelKedi-Kurulum.exe)**
 ve çift tıkla: İleri → İleri → Kur → Bitir. Python ya da başka bir şey kurmak gerekmez.
 
+- Dosya kendi başına çalışır: bağlantı yerine dosyanın kendisini de gönderebilirsin (USB, bulut
+  klasörü, mesajlaşma uygulaması). Bazı e-posta servisleri `.exe` eklerini kabul etmez.
 - Yönetici izni istemez; yalnızca senin kullanıcına kurar.
 - Başlat menüsüne **Pixel Kedi** kısayolu koyar; istersen masaüstüne ve Windows açılışına da ekler.
 - Kurulan kedi sonraki sürümleri kendisi indirir (aşağıda: Kendiliğinden güncelleme).
@@ -445,7 +447,7 @@ sonunda bir geçiş ölçütü vardır; karşılanmadan sonraki adıma geçilmez
 
 ### Önce: hazırlık (çevrimiçinden önce)
 
-Yapılanlar (sürüm 0.14.0): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
+Yapılanlar (sürüm 0.14.1): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
 bölünmesi, ilerlemeyi dışa / içe aktarma, tanılama raporu, hızlı gizleme, **avatar düzenleyici**
 (her kullanıcının kendine özgü tek bir kedisi: ad, renk, yaş, göz, kuyruk, kulak; çevrimiçinde
 kedilerin karışmasını azaltır).

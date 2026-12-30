@@ -19,7 +19,11 @@ def test_uygulama_dosyalari_kopyalanir(tmp_path):
     assert (tmp_path / "uygulama" / "baslat.bat").read_bytes() == (KOK / "baslat.bat").read_bytes()
     # geliştirme dosyaları depoda durur ama kullanıcıya dağıtılmaz
     assert (KOK / ".github" / "workflows" / "kurulum.yml").exists() and (KOK / "kurulum" / "PixelKedi.iss").exists()
-    assert not any(y.startswith((".github/", "kurulum/", "runtime/")) for y in bilgi["dosyalar"])
+    assert not any(y.startswith((".github/", "kurulum/", "runtime/", "docs/", "araclar/", "testler/", "README"))
+                   for y in bilgi["dosyalar"])
+    # kurulan dosyaların hiçbirinde deponun sahibinin adı görünmez; tek istisna güncelleme adresidir
+    geciyor = sorted(y for y in bilgi["dosyalar"] if b"venfurtina" in (KOK / y).read_bytes().lower())
+    assert geciyor == ["kedi/guncelle.py"], geciyor
     # surum.json bozuksa paketleme durur
     bozuk = tmp_path / "bozuk"
     (bozuk / "kedi").mkdir(parents=True)
@@ -75,6 +79,7 @@ def test_sihirbaz_betigi():
     assert "PrivilegesRequired=lowest" in iss and r"DefaultDirName={localappdata}\Programs\PixelKedi" in iss
     assert (KOK / "assets" / "kedi.ico").exists() and r"SetupIconFile=..\assets\kedi.ico" in iss
     assert "OutputBaseFilename=PixelKedi-Kurulum" in iss and r'Source: "..\build\uygulama\*"' in iss
+    assert "github" not in iss.lower() and "venfurtina" not in iss.lower()      # sihirbazda ve uygulama listesinde adres yok
     # açılış kaydı, uygulamanın kendi yazdığıyla aynı ad ve biçimdedir (kedi/acilis.py)
     satir = next(x for x in iss.splitlines() if "Tasks: acilis" in x and x.startswith("Root:"))
     assert f'ValueName: "{acilis.AD}"' in satir and acilis.ANAHTAR in satir

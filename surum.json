@@ -1,18 +1,11 @@
 {
- "surum": "0.14.0",
+ "surum": "0.14.1",
  "notlar": {
-  "tr": "Kurulum programı: artık tek dosyayla, Python gerekmeden kuruluyor.",
-  "en": "Installer: Pixel Kedi now installs from a single file, no Python needed.",
-  "de": "Installationsprogramm: Pixel Kedi lässt sich jetzt mit einer Datei installieren, ohne Python."
+  "tr": "Kurulan klasör sadeleşti: belgeler, araçlar ve testler artık kurulmuyor.",
+  "en": "Leaner install: docs, tools and tests are no longer installed.",
+  "de": "Schlankere Installation: Doku, Werkzeuge und Tests werden nicht mehr installiert."
  },
  "dosyalar": {
-  ".gitattributes": "18e60a45d9ab95dde2049c99a9e8cc5a25bced6bec5790fe16cf1ec6935f3361",
-  ".gitignore": "b3d404563b4c73cc8722d74ed30fe07dbd44914ffd74dad92b195bad33ca69a1",
-  "README.md": "09a91632c4b01d6abf830dc77f69b5d2b052973681f624210e62d373055c6c43",
-  "araclar/ses_uret.py": "e01d258d57b3396e9ddccaa6da82cde4e912c92730f21f949a88e47ee4f5626b",
-  "araclar/sprite_uret.py": "36d5100b247463f6e86a3e2d85d16c5bf5ca5d3625950a09f8828f2b32a9b8dd",
-  "araclar/surum_notu.json": "1808ad571cb5577ae9d22c5b7783111793e72c574d8954005e85c177cfebd781",
-  "araclar/yayinla.py": "210223f9319a0eb2fded755ef729735c20ca800aa48e816d7b723f11c5eafceb",
   "assets/efektler.json": "af3498f1582c2c224d8816ca37d64c2022cec47060c96153d818a25663d05d1c",
   "assets/efektler.png": "48216581d9a15b8a491de7a551236a6ebc3d4006d0a4e6c31e8b38cb27fdd690",
   "assets/kedi.ico": "341cf4f192b40bd2ce8115058dec31fadeeb6bc45e8434fc24d5c658e63d1ae9",
@@ -350,14 +343,9 @@
   "baslat.bat": "c12c87708f1d9ca2c2429282f625740f19063e75a1457cbc56bfe7ddb07015bd",
   "baslat.sh": "618b165a165c424beea45868ae8278cc4cd5cc81733b2a4881064f3130255e90",
   "deneme_modu.bat": "4fd1cb3fdb255e73a722eeb1e0ac63edb7c46b21067429c7683580af83b0a913",
-  "docs/avatar.png": "3dccd33c2ae9c2b5470a0b64777595c1d2c952d3b628f34d9099eea443052b0b",
-  "docs/cok_kedi.png": "acc363c85e403057e80bdee4e625945852f37d7fa7e8c5622d868a2f72c83468",
-  "docs/kilo_ve_turler.png": "23ee6ffdfd6969977f67c0a4c9a196a659b030100cd9ad77e691f18a178e7cc7",
-  "docs/olcek.png": "8ffc1f39e22570e9294682951e2e13a779e091e02e2a7e00237e352b8a63537d",
-  "docs/rahat_kose.png": "eda3b39ea0e0b3ddbaf0666e2a7ce17392195df74e10d5bbf9147336b9971ff4",
   "exe_yap.bat": "a55ed074813b25d20ce7d475915c66e922e13bff176e66ce639c248ec693a4c7",
   "hata_goster.bat": "ee208adae960884bb08c915e7244d243b605003a99c6c7830fbf3e0696f526b7",
-  "kedi/__init__.py": "52e2fddb8707967609f49b6713fa040455a382adc6c10b21d2dfee6a0a7333bb",
+  "kedi/__init__.py": "7405bbd5c0ce09c866f4e5a84ce60b45b05718e0c54262c32718a9a436a10e6b",
   "kedi/__main__.py": "5aa3c4058818af05eb5e672440e9342f0744a000a5385961b568eefd6345c3fe",
   "kedi/acilis.py": "5efa3d46170326a9fab2b083bebb29bc0b20e77d7b462557b572b2f02c1065cb",
   "kedi/avatar.py": "042cee67dd65dd0de6e5c7833d8fd4b6c3acb56bcbeb737a50a89081855dda41",
@@ -381,14 +369,6 @@
   "kedi/uygulama.py": "3916199cc2868512002ba612847b558fcdf5452f4c81783bd44a2d25027426bd",
   "kedi/yazi.py": "79a7e5d840cb6a4e60f2090ef2455707a1a47455dbcfb9b9a177d5f88619bbb6",
   "pixel_kedi.py": "43d227081cfc6a62188ff9365d4ac4fa51f947f39937c523ddd24bd69b3de21f",
-  "requirements.txt": "6bd740cdead2ffcf7feb5ad5a2bab93fe421721c586955c417e91301cdca0feb",
-  "testler/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "testler/test_acilis.py": "945fdf3e99cec2070a90ddf927129a4a7184046c9e3ae2ed8bd0e108cb2735bb",
-  "testler/test_avatar.py": "005c20a71330e03c21c74f86bde756f8735ae9d5564aa2b55140e1bfb918837b",
-  "testler/test_beyin.py": "72d8efe9c7cff684f52877582dc97c6ce0837324f8daea44b0adbaaa3fccbf43",
-  "testler/test_guncelle.py": "1f37788c89f21d0e5cc9bf1937c2dd1ea9b1acc3646bab01fbcef81b0d32e214",
-  "testler/test_hazirlik.py": "cd21902c5a22604a1cdd49d8f187beb95b3a4afa8281917ff9487748290233e1",
-  "testler/test_kurulum.py": "051478a2f2c4b09d5e37d29bc4fbca6ab33634c154c873442c6db92f5866daba",
-  "testler/test_pencereler.py": "510f8f67f4f76cdb13c90d8cb2817fd882b61afa865189555e4ddd5a593cf00d"
+  "requirements.txt": "6bd740cdead2ffcf7feb5ad5a2bab93fe421721c586955c417e91301cdca0feb"
  }
 }
