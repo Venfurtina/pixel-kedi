@@ -50,20 +50,25 @@ Name: "acilis"; Description: "{cm:AutoStartProgram,{#AD}}"; GroupDescription: "{
 Source: "..\build\uygulama\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#AD}"; Filename: "{app}\runtime\PixelKedi.exe"; Parameters: """{app}\pixel_kedi.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kedi.ico"
-Name: "{autodesktop}\{#AD}"; Filename: "{app}\runtime\PixelKedi.exe"; Parameters: """{app}\pixel_kedi.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kedi.ico"; Tasks: masaustu
+Name: "{autoprograms}\{#AD}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kedi.ico"
+Name: "{autodesktop}\{#AD}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kedi.ico"; Tasks: masaustu
 
 [Registry]
 ; Windows acilisinda baslat: uygulamanin kendi ayariyla (Ayarlar - Windows ile baslat) ayni kayit (kedi/acilis.py).
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "PixelKedi"; ValueData: """{app}\runtime\PixelKedi.exe"" ""{app}\pixel_kedi.py"""; Tasks: acilis
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "PixelKedi"; ValueData: """{app}\runtime\pythonw.exe"" ""{app}\pixel_kedi.py"""; Tasks: acilis
 ; Kaldirilirken acilis kaydi da silinir (uygulamanin icinden acilmis olsa bile).
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "PixelKedi"; Flags: dontcreatekey uninsdeletevalue
 
 [Run]
-Filename: "{app}\runtime\PixelKedi.exe"; Parameters: """{app}\pixel_kedi.py"""; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AD}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"""; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AD}}"; Flags: nowait postinstall skipifsilent
+
+[InstallDelete]
+; Eski kurulumlar kediyi pythonw.exe'nin adi degistirilmis bir kopyasiyla acardi; o kopya artik kullanilmiyor.
+Type: files; Name: "{app}\runtime\PixelKedi.exe"
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/IM PixelKedi.exe /F"; Flags: runhidden; RunOnceId: "KediyiKapat"
+; Kaldirmadan once acik kedi kapatilir: kedinin kendi "--kapat" komutu (kedi/tekil.py).
+Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"" --kapat"; WorkingDir: "{app}"; Flags: runhidden; RunOnceId: "KediyiKapat2"
 
 [UninstallDelete]
 ; Guncellemelerle gelen dosyalar ve Python'un onbellegi kurulum kaydinda yoktur: klasor butunuyle silinir.
@@ -72,11 +77,18 @@ Type: filesandordirs; Name: "{app}"
 
 [Code]
 // Uzerine kurarken calisan kedi kapatilir: calisan dosyalar degistirilemez.
+// Yeni kurulumlarda kedinin kendi "--kapat" komutu kullanilir (acik kediden kapanmasini ister).
+// 0.14.3 ve oncesi kurulumlarda kedi PixelKedi.exe adiyla calisirdi ve bu komutu bilmezdi;
+// yalnizca o eski kopya duruyorsa eski yol (gorevi sonlandirma) kullanilir.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Kod: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM PixelKedi.exe /F', '', SW_HIDE, ewWaitUntilTerminated, Kod);
+  if FileExists(ExpandConstant('{app}\runtime\PixelKedi.exe')) then
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM PixelKedi.exe /F', '', SW_HIDE, ewWaitUntilTerminated, Kod)
+  else if FileExists(ExpandConstant('{app}\runtime\pythonw.exe')) and FileExists(ExpandConstant('{app}\pixel_kedi.py')) then
+    Exec(ExpandConstant('{app}\runtime\pythonw.exe'), '"' + ExpandConstant('{app}\pixel_kedi.py') + '" --kapat',
+         ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Kod);
   Sleep(600);
   Result := '';
 end;

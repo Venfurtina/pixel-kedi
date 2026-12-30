@@ -1264,6 +1264,8 @@ def main():
         kilit.al()
     except Exception:                          # (kilit kurulamazsa kedi yine de açılır)
         kilit = None
+    if "--kapat" in sys.argv:                  # kurulum programı içindir: açık kediyi kapatır, yenisini açmadan çıkar
+        return
     qapp = QApplication(sys.argv)
     qapp.setApplicationName("Pixel Kedi")
     qapp.setQuitOnLastWindowClosed(False)

@@ -383,7 +383,7 @@ def test_kurulum_bicimi_ve_yeniden_kurulum(uygulama, tmp_path):
     u, kok, olay, monkeypatch, qapp = uygulama
     assert guncelle.kurulum_bicimi() == "kaynak"
     (kok / "runtime").mkdir()
-    (kok / "runtime" / "PixelKedi.exe").write_bytes(b"baslatici")
+    (kok / "runtime" / "pythonw.exe").write_bytes(b"gomulu python")
     assert guncelle.kurulum_bicimi() == "kurulum"
     monkeypatch.setattr(guncelle.sys, "frozen", True, raising=False)
     assert guncelle.kurulum_bicimi() == "exe"

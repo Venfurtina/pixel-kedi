@@ -11,8 +11,9 @@ def destekli():
 
 
 def parcalar():
-    """Kediyi başlatan program ve argümanları: derlenmiş .exe ise kendisi; kurulum programıyla kurulduysa
-    kendi başlatıcısı (runtime\\PixelKedi.exe) + pixel_kedi.py; değilse pythonw + pixel_kedi.py."""
+    """Kediyi başlatan program ve argümanları: derlenmiş .exe ise kendisi; değilse pythonw + pixel_kedi.py
+    (kurulum programıyla kurulduysa kendi klasöründeki pythonw). Eski kurulumlar kediyi adı değiştirilmiş
+    bir kopyayla (PixelKedi.exe) açardı; öyle açıldıysa aynı programla yeniden açılır."""
     if getattr(sys, "frozen", False):
         return sys.executable, []
     kok = Path(__file__).resolve().parent.parent

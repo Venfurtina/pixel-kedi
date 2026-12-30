@@ -1,9 +1,9 @@
 {
- "surum": "0.14.3",
+ "surum": "0.14.4",
  "notlar": {
-  "tr": "Düzeltme: güncelleme penceresinden sonra kedi donuyordu. Ayrıca kedi ikinci kez açılınca artık tek kedi kalıyor.",
-  "en": "Fix: the cat froze after the update window. Also, opening the cat twice now leaves a single cat.",
-  "de": "Fix: Die Katze fror nach dem Update-Fenster ein. Außerdem bleibt beim zweiten Start nur noch eine Katze."
+  "tr": "Kurulum sadeleşti: kedi artık Python'un kendi imzalı programıyla açılıyor (antivirüs yanlış alarmlarına karşı).",
+  "en": "Simpler install: the cat now runs with Python's own signed program (fewer antivirus false alarms).",
+  "de": "Einfachere Installation: Die Katze läuft jetzt mit Pythons eigenem signierten Programm (weniger Fehlalarme)."
  },
  "dosyalar": {
   "assets/efektler.json": "af3498f1582c2c224d8816ca37d64c2022cec47060c96153d818a25663d05d1c",
@@ -345,15 +345,15 @@
   "deneme_modu.bat": "4fd1cb3fdb255e73a722eeb1e0ac63edb7c46b21067429c7683580af83b0a913",
   "exe_yap.bat": "a55ed074813b25d20ce7d475915c66e922e13bff176e66ce639c248ec693a4c7",
   "hata_goster.bat": "ee208adae960884bb08c915e7244d243b605003a99c6c7830fbf3e0696f526b7",
-  "kedi/__init__.py": "cc7776747deaa2154ee468f86f3c75dd85939ff3518c5596e32e2ae72bad3357",
+  "kedi/__init__.py": "0ada95cbdf49efda0f5f53fa983fcc4efd20bc0d413ac33ab07e669c8754bc00",
   "kedi/__main__.py": "5aa3c4058818af05eb5e672440e9342f0744a000a5385961b568eefd6345c3fe",
-  "kedi/acilis.py": "210410da8a9fee9c4d6cd00b11ffd326fa6fd2ac15e8417d89d650016e594409",
+  "kedi/acilis.py": "6077aeb8d669c7be4a7358e18357ad0fc304b5203e01b76f9f79c2154ce065a6",
   "kedi/avatar.py": "042cee67dd65dd0de6e5c7833d8fd4b6c3acb56bcbeb737a50a89081855dda41",
   "kedi/ayarlar.py": "611661ef8699b8b1a4769f438796b4eb6429ea86c964a33e9efee833bfd13a76",
   "kedi/beyin.py": "623d47aba0db7859d3a4c6778f2384dc1ca89057b5972c3a269bc78946cef233",
   "kedi/dil.py": "a69394737d88b0e04237819db034b807a42fc8857a5dc522eef7fdeab688930a",
   "kedi/dunya.py": "a07fa7a6ba9d9c0842415670fee87c40a7bf095771f5b3e33ccb07909ad4599d",
-  "kedi/guncelle.py": "145c8a5a73b8bb3f92206eaebe62dbfa2a90fd7c9e9166dc7983d3256ce5ae21",
+  "kedi/guncelle.py": "de9eb4ecc7a197c8c0835c52086c26851d022ab7be408f6706cf441f5636f318",
   "kedi/guncelle_pencere.py": "541743d0f60206b0cf90084b5280f60135c37f14753bafd21a704c86b561484a",
   "kedi/halka.py": "8666a11d37a478fb78793ea4d5c412df6dc2faaf241f8fe802f5e524e9a1a352",
   "kedi/kisayol.py": "0d1e0f3d9dbf465c7556b42b0f18eab212f9e89397d6bfa86e23a90ea03ee9fa",
@@ -367,9 +367,9 @@
   "kedi/sprite.py": "db900235fe0a58af6b33060ff589558e89d9d7d2c5f9bfc8d024c633a5bed479",
   "kedi/tanilama.py": "39370805936b0a27a57eae0ae5e05a779b6aa4897c8a72c2bb6d842bcdb91a7f",
   "kedi/tekil.py": "38e0d0a28164b1ea9df1ec0336cd520908c81d5ea355a477868f8b56e95e48c7",
-  "kedi/uygulama.py": "ae22831952215d7f6e606984658923cf6a732b460976453ccab66ab78eb3be9f",
+  "kedi/uygulama.py": "7e8c51d7f133c75ff57a33c8304f82ffd487be0ed01e35ae6a71f8b6b77a50d8",
   "kedi/yazi.py": "79a7e5d840cb6a4e60f2090ef2455707a1a47455dbcfb9b9a177d5f88619bbb6",
-  "pixel_kedi.py": "43d227081cfc6a62188ff9365d4ac4fa51f947f39937c523ddd24bd69b3de21f",
+  "pixel_kedi.py": "f335f1cccc4500d5cfdaf87d3437a6412beb3a22b08224547d4106dbf59089c3",
   "requirements.txt": "6bd740cdead2ffcf7feb5ad5a2bab93fe421721c586955c417e91301cdca0feb"
  }
 }

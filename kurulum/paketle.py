@@ -3,7 +3,10 @@
     build/uygulama/
         (surum.json'da sayılan uygulama dosyaları ve surum.json)
         runtime/                gömülü Python ve PySide6: kullanıcının Python kurması gerekmez
-            PixelKedi.exe       pythonw.exe'nin kopyası; kedi bununla açılır, Görev Yöneticisi'nde bu adla görünür
+
+Kedi, gömülü Python'un kendi programıyla (runtime\\pythonw.exe) açılır. Bu dosya Python Software Foundation
+tarafından imzalıdır ve olduğu gibi bırakılır: adı değiştirilmez, kopyalanıp başka adla kullanılmaz.
+(Adı değiştirilmiş imzalı bir program, antivirüslerin kılık değiştirme saydığı bir örüntüdür.)
 
 Uygulama dosyaları ZIP ile kurulanla birebir aynıdır; kendiliğinden güncelleme (kedi/guncelle.py) onları
 aynı biçimde yönetir. runtime klasörü surum.json'da sayılmaz, güncelleyici ona dokunmaz.
@@ -23,7 +26,7 @@ from pathlib import Path
 
 KOK = Path(__file__).resolve().parent.parent
 HEDEF = KOK / "build" / "uygulama"
-BASLATICI = "PixelKedi.exe"
+BASLATICI = "pythonw.exe"
 
 # PySide6 paketinden atılanlar: uygulama yalnızca QtCore, QtGui ve QtWidgets kullanır. Bunlar olmadan
 # kurulum programı yarı boyuta iner. (Liste gereğinden geniş tutulursa derleme makinesindeki deneme kalır.)
@@ -112,7 +115,8 @@ def main():
         shutil.rmtree(artik, ignore_errors=True)
     atilan = buda(site / "PySide6")
     yol_dosyasi(runtime, surum)
-    shutil.copyfile(runtime / "pythonw.exe", runtime / BASLATICI)
+    if not (runtime / BASLATICI).is_file():
+        raise SystemExit(f"gömülü Python'da {BASLATICI} yok")
     bildir("Paket", f"Pixel Kedi {bilgi['surum']} · {len(bilgi['dosyalar']) + 1} uygulama dosyası · "
                     f"Python {surum[0]}.{surum[1]}.{surum[2]} · klasör {boyut(HEDEF) / 2 ** 20:.0f} MB "
                     f"(PySide6'dan {atilan / 2 ** 20:.0f} MB atıldı)")

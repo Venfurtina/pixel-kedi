@@ -1,5 +1,5 @@
 {
- "tr": "Düzeltme: güncelleme penceresinden sonra kedi donuyordu. Ayrıca kedi ikinci kez açılınca artık tek kedi kalıyor.",
- "en": "Fix: the cat froze after the update window. Also, opening the cat twice now leaves a single cat.",
- "de": "Fix: Die Katze fror nach dem Update-Fenster ein. Außerdem bleibt beim zweiten Start nur noch eine Katze."
+ "tr": "Kurulum sadeleşti: kedi artık Python'un kendi imzalı programıyla açılıyor (antivirüs yanlış alarmlarına karşı).",
+ "en": "Simpler install: the cat now runs with Python's own signed program (fewer antivirus false alarms).",
+ "de": "Einfachere Installation: Die Katze läuft jetzt mit Pythons eigenem signierten Programm (weniger Fehlalarme)."
 }

@@ -21,7 +21,7 @@ def kurtar(kok=None):
 if __name__ == "__main__":
     if sys.platform.startswith("linux"):
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
-    if not getattr(sys, "frozen", False):
+    if not getattr(sys, "frozen", False) and "--kapat" not in sys.argv:
         geri_alinan = kurtar()
         if geri_alinan:                                  # (uygulama açılınca kullanıcıya haber verir)
             os.environ["PIXEL_KEDI_GERI_ALINDI"] = str(geri_alinan)
