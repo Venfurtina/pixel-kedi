@@ -1,5 +1,5 @@
 {
- "tr": "exe_yap.bat artık çalışan Pixelcat.exe'yi fark edip kapatılmasını bekliyor.",
- "en": "exe_yap.bat now notices a running Pixelcat.exe and waits for it to be closed.",
- "de": "exe_yap.bat erkennt jetzt eine laufende Pixelcat.exe und wartet, bis sie geschlossen ist."
+ "tr": "Kurulum programı: artık tek dosyayla, Python gerekmeden kuruluyor.",
+ "en": "Installer: Pixel Kedi now installs from a single file, no Python needed.",
+ "de": "Installationsprogramm: Pixel Kedi lässt sich jetzt mit einer Datei installieren, ohne Python."
 }

@@ -370,3 +370,39 @@ def test_exe_kendini_kurmaz(uygulama):
     assert _isle(u, qapp, lambda: len(gorulen) == 1), u.gun["durum"]
     assert gorulen == [("Sayfayı aç", False)]            # yalnızca bildirir
     assert olay["istek"] == [guncelle.BILGI_URL] and agac(kok) == once and olay["yeniden"] == 0
+
+
+def test_kurulum_bicimi_ve_yeniden_kurulum(uygulama, tmp_path):
+    """Kurulum programıyla gelen Python'da pip yoktur: yeni sürüm başka kitaplık isterse kendiliğinden kurulmaz,
+    yeni kurulum programının sayfası önerilir."""
+    import importlib.util
+    from PySide6.QtGui import QDesktopServices
+    from kedi import guncelle_pencere
+    u, kok, olay, monkeypatch, qapp = uygulama
+    assert guncelle.kurulum_bicimi() == "kaynak"
+    (kok / "runtime").mkdir()
+    (kok / "runtime" / "PixelKedi.exe").write_bytes(b"baslatici")
+    assert guncelle.kurulum_bicimi() == "kurulum"
+    monkeypatch.setattr(guncelle.sys, "frozen", True, raising=False)
+    assert guncelle.kurulum_bicimi() == "exe"
+    monkeypatch.delattr(guncelle.sys, "frozen")
+    asil = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda ad, *a: None if ad == "pip" else asil(ad, *a))
+    with pytest.raises(guncelle.YenidenKurulumGerekli):
+        guncelle.kitaplik_kur(kok / "requirements.txt")
+    # uygulamada: kitaplık isteyen sürüm kurulmaz; pencere yalnızca indirme sayfasını önerir
+    once = agac(kok)
+    yeni = {**YENI, "requirements.txt": b"PySide6-Essentials>=6.5\nbaska-kitaplik\n"}
+    u.ayarla("guncelleme", "otomatik")
+    monkeypatch.setattr(guncelle, "indir", sahte_indir(bilgi_bayt(yeni, "1.1.0"), arsiv(yeni, "1.1.0"), olay["istek"]))
+    gorulen, acilan = [], []
+    monkeypatch.setattr(guncelle_pencere.GuncellemePenceresi, "exec",
+                        lambda self: gorulen.append((self.kur.text(), self.kurulabilir)) or 1)
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: acilan.append(url.toString()) or True)
+    u.gun["sonraki"] = 0.
+    assert _isle(u, qapp, lambda: len(acilan) == 1), u.gun["durum"]
+    assert gorulen == [("Sayfayı aç", False)] and acilan == [guncelle.INDIRME_URL]
+    assert guncelle.INDIRME_URL == "https://github.com/Venfurtina/pixel-kedi/releases/latest"
+    assert agac(kok) == once and olay["yeniden"] == 0 and "yeniden kurulum" in u.gun["durum"]
+    u.gun["sonraki"] = 0.                                # aynı çalışmada bir daha sorulmaz
+    assert not _isle(u, qapp, lambda: len(gorulen) > 1, 1.5)

@@ -1,0 +1,106 @@
+"""Kurulum programı: paketleme betiğinin Windows gerektirmeyen parçaları, sihirbaz betiği, derleme iş akışı."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from kedi import acilis
+
+KOK = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KOK / "kurulum"))
+import paketle  # noqa: E402
+
+
+def test_uygulama_dosyalari_kopyalanir(tmp_path):
+    bilgi = paketle.uygulama_kopyala(KOK, tmp_path / "uygulama")
+    kopya = {p.relative_to(tmp_path / "uygulama").as_posix() for p in (tmp_path / "uygulama").rglob("*") if p.is_file()}
+    assert kopya == set(bilgi["dosyalar"]) | {"surum.json"}      # yalnızca güncelleyicinin yönettiği dosyalar
+    assert (tmp_path / "uygulama" / "baslat.bat").read_bytes() == (KOK / "baslat.bat").read_bytes()
+    # geliştirme dosyaları depoda durur ama kullanıcıya dağıtılmaz
+    assert (KOK / ".github" / "workflows" / "kurulum.yml").exists() and (KOK / "kurulum" / "PixelKedi.iss").exists()
+    assert not any(y.startswith((".github/", "kurulum/", "runtime/")) for y in bilgi["dosyalar"])
+    # surum.json bozuksa paketleme durur
+    bozuk = tmp_path / "bozuk"
+    (bozuk / "kedi").mkdir(parents=True)
+    (bozuk / "kedi" / "x.py").write_text("degisti", "utf8")
+    (bozuk / "surum.json").write_text(json.dumps(dict(surum="1.0", dosyalar={"kedi/x.py": "0" * 64})), "utf8")
+    with pytest.raises(SystemExit):
+        paketle.uygulama_kopyala(bozuk, tmp_path / "hedef2")
+
+
+def test_gomulu_python_yollari(tmp_path):
+    paketle.yol_dosyasi(tmp_path, (3, 13, 9))
+    assert (tmp_path / "python313._pth").read_bytes() == b"python313.zip\r\n.\r\nLib\\site-packages\r\n..\r\n"
+
+
+def test_pyside_budanir(tmp_path):
+    p = tmp_path / "PySide6"
+    kalan = ["__init__.py", "QtCore.pyd", "QtGui.pyd", "QtWidgets.pyd", "Qt6Core.dll", "Qt6Gui.dll", "Qt6Widgets.dll",
+             "pyside6.abi3.dll", "msvcp140.dll", "plugins/platforms/qwindows.dll", "plugins/styles/qmodernwindowsstyle.dll",
+             "plugins/imageformats/qico.dll", "QtNetwork.pyd", "Qt6Network.dll"]
+    giden = ["Qt6Qml.dll", "Qt6QuickControls2.dll", "Qt6Pdf.dll", "QtQml.pyd", "QtQuick.pyd", "QtOpenGL.pyd", "Qt6OpenGL.dll",
+             "opengl32sw.dll", "designer.exe", "lupdate.exe", "qml/QtQuick/x.qml", "translations/qt_tr.qm",
+             "plugins/sqldrivers/qsqlite.dll", "plugins/platforms/qoffscreen.dll", "plugins/tls/qschannelbackend.dll",
+             "Qt6Svg.dll", "plugins/iconengines/qsvgicon.dll", "resources/x.pak", "include/QtCore/x.h"]
+    for ad in kalan + giden:
+        (p / ad).parent.mkdir(parents=True, exist_ok=True)
+        (p / ad).write_bytes(b"x" * 100)
+    atilan = paketle.buda(p)
+    simdi = {x.relative_to(p).as_posix() for x in p.rglob("*") if x.is_file()}
+    assert simdi == set(kalan) and atilan == 100 * len(giden)
+
+
+def test_baslatma_komutu(tmp_path, monkeypatch):
+    """Kedi, nasıl açıldıysa öyle yeniden açılır: kurulum programının başlatıcısı korunur."""
+    betik = str(KOK / "pixel_kedi.py")
+    (tmp_path / "pythonw.exe").write_bytes(b"")
+    for program, beklenen in (("python.exe", "pythonw.exe"), ("pythonw.exe", "pythonw.exe"),
+                              ("PixelKedi.exe", "PixelKedi.exe"), ("python3", "pythonw.exe")):
+        monkeypatch.setattr(acilis.sys, "executable", str(tmp_path / program))
+        assert acilis.parcalar() == (str(tmp_path / beklenen), [betik]), program
+    bos = tmp_path / "bos"
+    bos.mkdir()
+    monkeypatch.setattr(acilis.sys, "executable", str(bos / "python.exe"))     # penceresiz eşi yoksa kendisi
+    assert acilis.parcalar() == (str(bos / "python.exe"), [betik])
+    monkeypatch.setattr(acilis.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(acilis.sys, "executable", str(tmp_path / "Pixelcat.exe"))
+    assert acilis.parcalar() == (str(tmp_path / "Pixelcat.exe"), [])
+
+
+def test_sihirbaz_betigi():
+    ham = (KOK / "kurulum" / "PixelKedi.iss").read_bytes()
+    assert all(b < 128 for b in ham) and b"\r\n" in ham and b"\n" not in ham.replace(b"\r\n", b"")
+    iss = ham.decode("ascii")
+    assert "PrivilegesRequired=lowest" in iss and r"DefaultDirName={localappdata}\Programs\PixelKedi" in iss
+    assert (KOK / "assets" / "kedi.ico").exists() and r"SetupIconFile=..\assets\kedi.ico" in iss
+    assert "OutputBaseFilename=PixelKedi-Kurulum" in iss and r'Source: "..\build\uygulama\*"' in iss
+    # açılış kaydı, uygulamanın kendi yazdığıyla aynı ad ve biçimdedir (kedi/acilis.py)
+    satir = next(x for x in iss.splitlines() if "Tasks: acilis" in x and x.startswith("Root:"))
+    assert f'ValueName: "{acilis.AD}"' in satir and acilis.ANAHTAR in satir
+    deger = satir.split("ValueData: ", 1)[1].split("; Tasks", 1)[0]
+    assert deger[1:-1].replace('""', '"') == r'"{app}\runtime\PixelKedi.exe" "{app}\pixel_kedi.py"'
+    # kısayollar ve açılış: başlatıcı + tırnak içinde betik (klasör adında boşluk olsa da çalışır)
+    assert iss.count(r'Filename: "{app}\runtime\PixelKedi.exe"; Parameters: """{app}\pixel_kedi.py"""') == 3
+    assert f"runtime/{paketle.BASLATICI}" == "runtime/PixelKedi.exe"
+    for dil in ("Default.isl", r"Languages\Turkish.isl", r"Languages\German.isl"):
+        assert dil in iss
+
+
+def test_derleme_is_akisi():
+    yaml = pytest.importorskip("yaml")
+    ham = (KOK / ".github" / "workflows" / "kurulum.yml").read_text("utf8")
+    d = yaml.safe_load(ham)
+    tetik = d[True]                                      # (YAML "on" anahtarını True olarak okur)
+    assert set(tetik) == {"push", "workflow_dispatch"} and tetik["push"]["branches"] == ["main", "claude/**"]
+    assert d["permissions"] == {"contents": "write"}
+    adimlar = d["jobs"]["kurulum"]["steps"]
+    adlar = [a.get("name") for a in adimlar]
+    sira = ["Testler", "Paketle", "Paketi dene", "Kurulum programini derle", "Kurulumu dene", "Guncellemeyi dene",
+            "Kaldirmayi dene", "Yayinla"]
+    assert [a for a in adlar if a in sira] == sira       # yayın, bütün denemelerden sonra gelir
+    yayin = adimlar[adlar.index("Yayinla")]
+    assert "success()" in yayin["if"] and "refs/heads/main" in yayin["if"]       # yalnızca main'de ve her şey geçtiyse
+    for a in adimlar:                                    # yalnızca GitHub'ın kendi eylemleri kullanılır
+        assert a.get("uses", "actions/").startswith("actions/")
+    assert "pull_request" not in ham and "secrets." not in ham
