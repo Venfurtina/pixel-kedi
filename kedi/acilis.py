@@ -68,6 +68,19 @@ def ayarla(ac):
         return False
 
 
+def simgeleri_yenile():
+    """Windows'a kısayol simgelerini yeniden okumasını söyler. (Simge dosyası bir güncellemeyle değiştiğinde
+    Windows önbelleğindeki eski resmi göstermeyi sürdürebilir.)"""
+    if not destekli():
+        return False
+    try:
+        import ctypes
+        ctypes.windll.shell32.SHChangeNotify(0x08000000, 0x0000, None, None)     # SHCNE_ASSOCCHANGED, SHCNF_IDLIST
+        return True
+    except Exception:
+        return False
+
+
 def guncelle():
     """Açıksa ve klasör taşınmış ya da .exe'ye geçilmişse komutu tazeler."""
     eski = kayitli()

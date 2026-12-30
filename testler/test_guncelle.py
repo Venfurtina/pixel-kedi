@@ -155,8 +155,10 @@ def test_uygula_ve_onayla(tmp_path):
     assert not (c / guncelle.HAZIR).exists() and not list(kok.rglob("*.yeni"))
     # yeni sürüm açıldı: ilk açılışta sayaç artar, sorunsuz çalışınca onaylanır ve yedekler silinir
     assert kurtar.baslangic(kok) is None and kurtar.oku(c / kurtar.DENEME)["deneme"] == 1
+    assert set(guncelle.degisenler(kok)) == {"kedi/__init__.py", "kedi/beyin.py", "assets/eski_cizim.png", "surum.json"}
     assert guncelle.onayla(kok) == "1.1.0" and guncelle.onayla(kok) is None
     assert not (c / kurtar.YEDEK).exists() and not (c / kurtar.ISLEM).exists() and not (c / kurtar.DENEME).exists()
+    assert guncelle.degisenler(kok) == []
     assert kurtar.baslangic(kok) is None and agac(kok) == {**YENI, **KULLANICI, "surum.json": bilgi_bayt(YENI, "1.1.0")}
 
 
@@ -406,3 +408,21 @@ def test_kurulum_bicimi_ve_yeniden_kurulum(uygulama, tmp_path):
     assert agac(kok) == once and olay["yeniden"] == 0 and "yeniden kurulum" in u.gun["durum"]
     u.gun["sonraki"] = 0.                                # aynı çalışmada bir daha sorulmaz
     assert not _isle(u, qapp, lambda: len(gorulen) > 1, 1.5)
+
+
+def test_simge_degisince_kisayollar_yenilenir(uygulama):
+    from kedi import acilis
+    u, kok, olay, monkeypatch, qapp = uygulama
+    cagri = []
+    monkeypatch.setattr(acilis, "simgeleri_yenile", lambda: cagri.append(1) or True)
+    assert acilis.destekli() or acilis.__dict__["simgeleri_yenile"]() is True        # (sahtesi çağrılabiliyor)
+    cagri.clear()
+    u.ayarla("guncelleme", "otomatik")
+    for surum, yeni in (("1.1.0", YENI), ("1.2.0", {**YENI, "assets/kedi.ico": b"yeni simge"}),
+                        ("1.3.0", {**YENI, "assets/kedi.ico": b"daha da yeni simge"})):
+        b, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(yeni, surum)))
+        guncelle.uygula(b, hazir, kok)
+        kurtar.baslangic(kok)
+        u._guncelleme_onayla()
+        # 1.1.0: simge yok, 1.2.0: simge yeni eklendi (kısayol önceden yoktu), 1.3.0: simge değişti
+        assert len(cagri) == (1 if surum == "1.3.0" else 0), (surum, cagri)

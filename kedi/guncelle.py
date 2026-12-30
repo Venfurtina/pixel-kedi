@@ -272,6 +272,12 @@ def uygula(bilgi, hazir, kok=None):
     return dict(degisen=len(degisen), eklenen=len(eklenen), silinen=len(silinecek))
 
 
+def degisenler(kok=None):
+    """Son kurulan güncellemede değişen ya da silinen dosyalar (kurulum onaylanmadan önce okunur)."""
+    islem = kurtar.oku(Path(kok or KOK) / kurtar.CALISMA / kurtar.ISLEM)
+    return list(islem.get("yedek", [])) if isinstance(islem, dict) else []
+
+
 def onayla(kok=None):
     """Yeni sürüm sorunsuz açıldı: yedekler ve kayıtlar silinir. Yeni kurulmuş sürümü ya da None döndürür."""
     c = Path(kok or KOK) / kurtar.CALISMA

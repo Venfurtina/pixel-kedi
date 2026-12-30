@@ -996,9 +996,12 @@ class Uygulama:
     def _guncelleme_onayla(self):
         """Açılıştan birkaç saniye sonra: yeni kurulan sürüm sorunsuz çalışıyor demektir; kurulum onaylanır."""
         T = dil.t
+        degisen = guncelle.degisenler()
         yeni = guncelle.onayla()
         if yeni:
             self.tepsi.showMessage("Pixel Kedi", T("guncelleme_tamam").format(yeni), self.tepsi.icon(), 6000)
+            if "assets/kedi.ico" in degisen:             # simge değişti: kısayollar yeni resmi göstersin
+                acilis.simgeleri_yenile()
         geri = os.environ.pop("PIXEL_KEDI_GERI_ALINDI", None)
         if geri:
             self.tepsi.showMessage("Pixel Kedi", T("guncelleme_geri").format(geri), self.tepsi.icon(), 10000)

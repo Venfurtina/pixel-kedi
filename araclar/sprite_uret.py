@@ -2433,58 +2433,91 @@ def renk_dosyasi(hedef):
     (hedef / "renkler.json").write_text(json.dumps(veri, ensure_ascii=False, indent=1), "utf8")
 
 
-def simge():
-    """Uygulama simgesi (32x32): alttan vuran ışıkla dramatik gölgelenmiş, kocaman simsiyah
-    (zoomies) gözlü kedi suratı. Işık aşağıdan geldiği için çene ve yanak altları parlar,
-    alın ve kulaklar karanlıkta kalır; gözlerdeki parıltı da alttadır."""
-    mx, my = 48., 41.                                   # büyük tuvalde çizilir, sonra 32x32 kırpılır
-    d = smin(ell(mx, my + .5, 13.2, 10.4), ell(mx, my + 4, 14.2, 7.2), 3.)
-    for s_ in (-1, 1):
-        kx = mx + s_ * 8.2
-        d = smin(d, poly([(kx - 5.2, my - 4.5), (kx + 5.2, my - 4.5), (kx + s_ * 2.6, my - 16.5)]) - .6, 1.5)
-    ic = d < 0
-    gy, gx = np.gradient(d)
-    t = np.clip(-d / 7., 0, 1)
-    # aşağıdan gelen ışık: alta bakan yüzeyler ve yüzün alt yarısı aydınlık
-    isik = np.clip(gy, -1, 1) * .8 * (1 - t) ** 1.5 + (YY - my) / 11. * .34 + .2
-    for s_ in (-1, 1):                                  # göz altı / yanak tümsekleri ışığı yakalar
-        isik += .42 * np.clip(1 - np.hypot((XX - (mx + s_ * 6.4)) / 4.6, (YY - (my + 7.2)) / 2.), 0, 1)
-        isik -= .3 * np.clip(1 - np.hypot((XX - (mx + s_ * 6.2)) / 6.5, (YY - (my - 5.6)) / 2.6), 0, 1)   # kaş gölgesi
-    isik -= .3 * np.clip(1 - np.hypot((XX - mx) / 2.6, (YY - (my + 2.2)) / 2.4), 0, 1)    # burun üstü gölgede
-    tonlar = np.array([hexc(x) for x in ("#0d0d16", "#1d1d2a", "#33334a", "#5a5474", "#9c8fa2", "#f6d998")], np.uint8)
-    idx = np.digitize(isik, [-.2, .14, .42, .68, .93])
-    renk = tonlar[idx]
-    out = np.zeros((H, W, 4), np.uint8)
-    out[ic, :3] = renk[ic]
-    out[ic, 3] = 255
-    for s_ in (-1, 1):                                  # kulak içleri: karanlıkta koyu pembe
-        kx = mx + s_ * 8.2
-        m = (poly([(kx - 2.6, my - 6), (kx + 2.8, my - 6), (kx + s_ * 2., my - 13)]) < 0) & ic
-        out[m, :3] = hexc("#5a2c40")
-    kenar = komsu(ic) & ~ic
-    out[kenar] = (*hexc("#050508"), 255)
-    for s_ in (-1, 1):                                  # kocaman simsiyah gözler
-        ex, ey = mx + s_ * 6.2, my + .8
-        r = np.hypot(XX - ex, YY - ey)
-        halka = (r >= 4.4) & (r < 5.5) & ic             # göz kapağı kenarı: üstte loş, altta ışıkta
-        out[halka & (YY <= ey + .5), :3] = hexc("#33334a")
-        out[halka & (YY > ey + .5), :3] = hexc("#f6d998")
-        out[r < 4.4, :3] = hexc("#020204")
-        for dx, dy, c in ((-2, 1, "#ffffff"), (-1, 1, "#ffffff"), (-2, 2, "#ffffff"), (-1, 2, "#fff3c8"), (2, -2, "#b9b6d0")):
-            out[int(ey + dy), int(ex + dx), :3] = hexc(c)
-    for x, y, c in ((-1, 6, "#e8788a"), (0, 6, "#e8788a"),                       # burun ve dümdüz ağız: O_o
-                    (-2, 8, "#050508"), (-1, 8, "#050508"), (0, 8, "#050508"), (1, 8, "#050508")):
-        out[int(my + y), int(mx + x), :3] = hexc(c)
-    return Image.fromarray(out, "RGBA").crop((32, 22, 64, 54))
+# Uygulama simgesi: pastel bir yuvarlağın önünde iri parlak gözlü, yanakları pembe, dili dışarıda minik
+# kedi. Kafa ve yuvarlak her ana boyda (16, 24, 32) ölçüyle çizilir; gözler, burun, dil, yanaklar ve
+# pırıltı her boy için elle yerleştirilir, böylece en küçük boyda da okunur.
+SIMGE_RENK = dict(zemin="#ffc7d6", zemin_golge="#f9a9c1", zemin_kenar="#e884a4", kurk="#3d3856", kurk_acik="#5a5378",
+                  kurk_golge="#2a2640", kontur="#17131f", kulak="#ff93ad", yanak="#ff86a4", burun="#ffa0b6",
+                  dil="#ff6f91", dil_golge="#d94f74", agiz="#8f88ac", pirilti="#fff7cf")
+# k: göz çevresi, K: göz bebeği, g / G: iris ve gölgesi, w: parıltı, n: burun, d / D: dil, a: ağız kenarı,
+# b: yanak, p: pırıltı
+SIMGE_HARF = dict(k="#0f0c18", K="#17121f", g="#8fe86c", G="#4cae4a", w="#ffffff", n="burun", d="dil", D="dil_golge",
+                  a="agiz", b="yanak", p="pirilti")
+SIMGE_GOZ = {32: ["..kkkk..", ".kGggGk.", "kGKKKKGk", "kgwwKKgk", "kgwwKKgk", "kgKKKwgk", ".kGggGk.", "..kkkk.."],
+             24: [".kkkk.", "kwwKKk", "kwwKKk", "kKKKwk", "kGggGk", ".kkkk."],
+             16: [".kk.", "kwKk", "kKKk", ".kk."]}
+SIMGE_YUZ = {      # gözlerin sol üst köşeleri ve öbür parçalar: (x, y, desen)
+    32: dict(goz=((6, 16), (18, 16)), parca=[(15, 22, ["nn"]), (14, 24, ["adda"]), (15, 25, ["DD"]),
+                                             (4, 24, ["bbb", "bbb"]), (25, 24, ["bbb", "bbb"]),
+                                             (26, 3, [".p.", "ppp", ".p."]), (4, 5, ["p"])]),
+    24: dict(goz=((4, 12), (14, 12)), parca=[(11, 16, ["nn"]), (10, 18, ["adda"]), (11, 19, ["DD"]),
+                                             (3, 18, ["bb", "bb"]), (19, 18, ["bb", "bb"]), (19, 2, [".p.", "ppp", ".p."])]),
+    16: dict(goz=((2, 8), (10, 8)), parca=[(7, 10, ["nn"]), (7, 12, ["dd"]), (2, 12, ["b"]), (13, 12, ["b"]), (13, 1, ["p"])]),
+}
+
+
+def simge(n=32):
+    """Uygulama simgesinin n x n pikseli (n: 16, 24 ya da 32)."""
+    k = n / 32.
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    xx += .5                                             # piksel merkezleri
+    yy += .5
+
+    def el(cx, cy, rx, ry, dx=0., dy=0.):
+        return np.hypot((xx - (cx + dx) * k) / (rx * k), (yy - (cy + dy) * k) / (ry * k)) < 1.
+
+    def ucgen_(a, b, c, dx=0., dy=0.):
+        def yan(p, q):
+            return (xx - (p[0] + dx) * k) * ((q[1] - p[1]) * k) - (yy - (p[1] + dy) * k) * ((q[0] - p[0]) * k)
+        s1, s2, s3 = yan(a, b), yan(b, c), yan(c, a)
+        return ((s1 >= 0) & (s2 >= 0) & (s3 >= 0)) | ((s1 <= 0) & (s2 <= 0) & (s3 <= 0))
+
+    def kafa_(dx=0., dy=0.):                             # geniş, tombul yanaklı kafa ve iki kulak
+        m = el(16, 20.0, 11.8, 8.4, dx, dy) | el(16, 22.6, 12.6, 5.9, dx, dy)
+        for s in (-1, 1):
+            m |= ucgen_((16 + s * 12.0, 18.0), (16 + s * 4.6, 13.4), (16 + s * 10.6, 4.4), dx, dy)
+        return m
+
+    out = np.zeros((n, n, 4), np.uint8)
+
+    def boya(m, renk):
+        out[m] = (*hexc(SIMGE_RENK.get(renk, renk)), 255)
+
+    r = np.hypot(xx - 16 * k, yy - 16.4 * k)
+    boya(r < 15.6 * k, "zemin_kenar")
+    boya(r < 14.5 * k, "zemin")
+    boya((r < 14.5 * k) & ~(np.hypot(xx - 16 * k, yy - 14.2 * k) < 14.7 * k), "zemin_golge")
+    m = kafa_()
+    kenar = np.zeros_like(m)
+    for dy_, dx_ in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        kenar |= np.roll(np.roll(m, dy_, 0), dx_, 1)
+    boya(kenar & ~m, "kontur")
+    boya(m, "kurk")
+    boya(m & ~kafa_(1.2, 1.6), "kurk_acik")              # sol üstten gelen yumuşak ışık
+    boya(m & ~kafa_(0., -1.7) & (yy > 21 * k), "kurk_golge")      # çene altı
+    for s in (-1, 1):
+        boya(ucgen_((16 + s * 10.8, 14.6), (16 + s * 7.0, 12.8), (16 + s * 10.1, 7.4)) & m, "kulak")
+
+    def harita(x0, y0, satirlar):
+        for j, satir in enumerate(satirlar):
+            for i, h in enumerate(satir):
+                if h != "." and 0 <= y0 + j < n and 0 <= x0 + i < n:
+                    c = SIMGE_HARF[h]
+                    out[y0 + j, x0 + i] = (*hexc(SIMGE_RENK.get(c, c)), 255)
+
+    for gx, gy in SIMGE_YUZ[n]["goz"]:
+        harita(gx, gy, SIMGE_GOZ[n])
+    for x0, y0, satirlar in SIMGE_YUZ[n]["parca"]:
+        harita(x0, y0, satirlar)
+    return Image.fromarray(out, "RGBA")
 
 
 def ikon_dosyasi(hedef):
-    """Uygulama simgesi (.ico), her boy için keskin piksellerle."""
-    kucuk = simge()
-    boylar = [16, 24, 32, 48, 64, 128, 256]
-    resimler = [kucuk.resize((b, b), Image.NEAREST if b % 32 == 0 else Image.BOX) for b in boylar]
-    resimler[-1].save(hedef / "kedi.ico", sizes=[(b, b) for b in boylar], append_images=resimler[:-1])
-    return kucuk
+    """Uygulama simgesi (.ico). Üç ana boy elle ayarlıdır; büyük boylar onların tam katıdır (keskin pikseller)."""
+    kaynak = {16: (16, 1), 24: (24, 1), 32: (32, 1), 48: (24, 2), 64: (32, 2), 128: (32, 4), 256: (32, 8)}
+    resimler = [simge(n).resize((n * kat, n * kat), Image.NEAREST) for n, kat in kaynak.values()]
+    resimler[-1].save(hedef / "kedi.ico", sizes=[(b, b) for b in kaynak], append_images=resimler[:-1])
+    return simge(32)
 
 
 def main():

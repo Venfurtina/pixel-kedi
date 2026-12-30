@@ -109,3 +109,19 @@ def test_derleme_is_akisi():
     for a in adimlar:                                    # yalnızca GitHub'ın kendi eylemleri kullanılır
         assert a.get("uses", "actions/").startswith("actions/")
     assert "pull_request" not in ham and "secrets." not in ham
+
+
+def test_uygulama_simgesi():
+    """Simge dosyası Windows'un kullandığı bütün boyları taşır; her boyda pastel zemin ve kedi vardır."""
+    PIL = pytest.importorskip("PIL.Image")
+    yol = KOK / "assets" / "kedi.ico"
+    assert sorted(PIL.open(yol).info["sizes"]) == [(b, b) for b in (16, 24, 32, 48, 64, 128, 256)]
+    for boy in (16, 24, 32, 48, 256):
+        im = PIL.open(yol)
+        im.size = (boy, boy)
+        im.load()
+        im = im.convert("RGBA")
+        renkler = {c[:3] for _, c in im.getcolors(maxcolors=4096) if c[3] == 255}
+        assert (0xff, 0xc7, 0xd6) in renkler and (0x3d, 0x38, 0x56) in renkler, boy       # pembe zemin, koyu kürk
+        assert (0xff, 0xff, 0xff) in renkler                                              # gözlerdeki parıltı
+        assert im.getpixel((0, 0))[3] == 0 and im.getpixel((boy // 2, boy // 2))[3] == 255  # köşeler saydam
