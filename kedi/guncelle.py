@@ -37,9 +37,18 @@ SAHIP, DEPO, DAL = "Venfurtina", "pixel-kedi", "main"
 BILGI_URL = f"https://raw.githubusercontent.com/{SAHIP}/{DEPO}/{DAL}/surum.json"
 ARSIV_URL = f"https://codeload.github.com/{SAHIP}/{DEPO}/zip/refs/heads/{DAL}"
 SAYFA_URL = f"https://github.com/{SAHIP}/{DEPO}"
+INDIRME_URL = f"{SAYFA_URL}/releases/latest"          # kurulum programının indirildiği sayfa
 IZINLI = ("https://raw.githubusercontent.com/", "https://codeload.github.com/")      # başka hiçbir yere bağlanılmaz
 KOK = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 KURULABILIR = not getattr(sys, "frozen", False)       # derlenmiş .exe kendi dosyalarını değiştiremez
+
+
+def kurulum_bicimi():
+    """Uygulama nasıl kurulmuş: "exe" (tek dosyalık Pixelcat.exe), "kurulum" (kurulum programı: kendi
+    Python'uyla gelir) ya da "kaynak" (ZIP ve baslat.bat)."""
+    if getattr(sys, "frozen", False):
+        return "exe"
+    return "kurulum" if (KOK / "runtime" / "PixelKedi.exe").is_file() else "kaynak"
 KIPLER = ("otomatik", "sor", "kapali")
 BILGI = "surum.json"
 HAZIR = "hazir"
@@ -50,6 +59,11 @@ ONAY_SURESI = 3.              # yeni sürüm bu kadar saniye sorunsuz çalışı
 
 class GuncellemeHatasi(Exception):
     pass
+
+
+class YenidenKurulumGerekli(GuncellemeHatasi):
+    """Yeni sürüm başka kitaplıklar istiyor ve bu kurulum onları kendisi kuramıyor (kurulum programıyla
+    gelen Python'da pip yoktur): yeni kurulum programının indirilmesi gerekir."""
 
 
 def surum_sayi(s):
@@ -175,6 +189,9 @@ def kitaplik_gerekli(bilgi, kok=None):
 
 def kitaplik_kur(dosya):
     """Yeni sürümün istediği kitaplıkları kurar (dosyalara dokunulmadan önce; kurulamazsa güncelleme yapılmaz)."""
+    import importlib.util
+    if importlib.util.find_spec("pip") is None:
+        raise YenidenKurulumGerekli("bu sürüm yeniden kurulum gerektiriyor")
     bayrak = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         s = subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-r", str(dosya)],

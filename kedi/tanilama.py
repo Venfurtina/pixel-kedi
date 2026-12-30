@@ -19,7 +19,7 @@ def rapor(app):
     s = [f"Pixel Kedi {SURUM}",
          f"Python {platform.python_version()} · PySide6 {pyside} · Qt {qVersion()}",
          f"Sistem: {platform.system()} {platform.release()} ({platform.version()}) · {platform.machine()}",
-         f"Çalışma biçimi: {'exe' if getattr(sys, 'frozen', False) else 'kaynak'}",
+         f"Çalışma biçimi: {guncelle.kurulum_bicimi()} · {sys.executable}",
          f"Yazı tipi: {yazi.aile() or 'sistem yazı tipi (piksel yazı tipi yüklenemedi)'}",
          f"Güncelleme: kip {app.ayar['guncelleme']} · {app.gun['durum']} · "
          f"{'kendini kurabilir' if guncelle.KURULABILIR else 'exe: yalnızca bildirir'} · kaynak {guncelle.SAYFA_URL}"

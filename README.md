@@ -5,7 +5,25 @@ açık pencerelerin üstüne çıkar, ekranın kenarlarına tırmanır, sıkıl�
 
 ![Boyut ölçeği](docs/olcek.png)
 
-## Çalıştırma
+## Kurulum (Windows)
+
+**[PixelKedi-Kurulum.exe dosyasını indir](https://github.com/Venfurtina/pixel-kedi/releases/latest/download/PixelKedi-Kurulum.exe)**
+ve çift tıkla: İleri → İleri → Kur → Bitir. Python ya da başka bir şey kurmak gerekmez.
+
+- Yönetici izni istemez; yalnızca senin kullanıcına kurar.
+- Başlat menüsüne **Pixel Kedi** kısayolu koyar; istersen masaüstüne ve Windows açılışına da ekler.
+- Kurulan kedi sonraki sürümleri kendisi indirir (aşağıda: Kendiliğinden güncelleme).
+- Kaldırmak için: Windows Ayarlar → Uygulamalar → Pixel Kedi → Kaldır. Ayarların, XP'n ve kedinin
+  adı silinmez (`%APPDATA%\pixel-kedi`).
+
+**İlk açılıştaki uyarı:** Program imzasız olduğu için Windows "Windows kişisel bilgisayarınızı
+korudu" diyebilir. **Ek bilgi → Yine de çalıştır** ile geçilir; bir kez sorulur.
+
+Kurulum programı her sürümde GitHub'ın Windows makinesinde üretilir ve yayınlanmadan önce orada
+gerçekten denenir: kurulur, kedi açılır, eski bir sürümden kendini günceller, kaldırılır
+(`.github/workflows/kurulum.yml`, `kurulum/`).
+
+## Kaynaktan çalıştırma (geliştirici)
 
 ### Windows
 
@@ -320,7 +338,9 @@ ya da "Kapalı" kullan.
 - Yalnızca sürümün kendi dosyaları değişir. `.venv`, ayarlar, XP ve klasöre senin koyduğun dosyalar
   yerinde kalır. Uygulamanın kendi dosyalarında elle yaptığın değişiklikler güncellemede silinir.
 
-`Pixelcat.exe` kendi dosyalarını değiştiremez; orada yeni sürüm yalnızca bildirilir.
+`Pixelcat.exe` kendi dosyalarını değiştiremez; orada yeni sürüm yalnızca bildirilir. Kurulum
+programıyla kurulan kedi ise kendini günceller. Tek ayrıcalık: yeni sürüm başka bir kitaplık
+istiyorsa (çok seyrek) kendiliğinden kurulamaz; kedi yeni kurulum programının sayfasını önerir.
 
 **Yayınlamak (geliştirici):** Sürüm numarasını `kedi/__init__.py` içinde artır, notu
 `araclar/surum_notu.json` içine yaz, `python araclar/yayinla.py` ile `surum.json` dosyasını yeniden
@@ -363,6 +383,9 @@ kedi/yazi.py        piksel yazı tipi (assets/yazi/Tiny5-Regular.ttf); ekran pik
 kedi/piksel.py      piksel görünüşlü pencere parçaları: çerçeve, düğme, onay kutusu, başlık çubuğu
 kedi/guncelle.py    kendiliğinden güncelleme: denetle, indir, doğrula, yedekle, kur
 kedi/kurtar.py      yarım kalan ya da açılmayan güncellemeyi geri alır (başlatıcı tek başına yükler)
+kurulum/            kurulum programı: paketle.py (gömülü Python + uygulama), PixelKedi.iss (Inno Setup
+                    sihirbazı), dene.py (Windows'ta kurulum, güncelleme ve kaldırma denemeleri)
+.github/workflows/  kurulum programını üreten, deneyen ve yayınlayan derleme iş akışı
 surum.json          sürüm numarası ve her dosyanın SHA-256 özeti (araclar/yayinla.py üretir)
 kedi/sprite.py      atlasları yükler, seçilen renge boyar, kareleri keskin piksellerle büyütür
 testler/            python -m pytest testler
@@ -422,7 +445,7 @@ sonunda bir geçiş ölçütü vardır; karşılanmadan sonraki adıma geçilmez
 
 ### Önce: hazırlık (çevrimiçinden önce)
 
-Yapılanlar (sürüm 0.13.1): kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
+Yapılanlar (sürüm 0.14.0): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
 bölünmesi, ilerlemeyi dışa / içe aktarma, tanılama raporu, hızlı gizleme, **avatar düzenleyici**
 (her kullanıcının kendine özgü tek bir kedisi: ad, renk, yaş, göz, kuyruk, kulak; çevrimiçinde
 kedilerin karışmasını azaltır).

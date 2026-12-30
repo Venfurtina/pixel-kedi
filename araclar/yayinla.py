@@ -17,8 +17,10 @@ from pathlib import Path
 
 KOK = Path(__file__).resolve().parent.parent
 BILGI = "surum.json"
-# depoya girmeyen, dolayısıyla güncellemeyle de dağıtılmayan şeyler (.gitignore ile aynı)
-ATLANAN_KLASOR = {".venv", "__pycache__", ".pytest_cache", ".guncelleme", ".git", "build", "dist"}
+# depoya girmeyen şeyler (.gitignore ile aynı) ve depoda durup kullanıcıya dağıtılmayan geliştirme
+# dosyaları (.github: derleme iş akışı, kurulum: kurulum programının betikleri)
+ATLANAN_KLASOR = {".venv", "__pycache__", ".pytest_cache", ".guncelleme", ".git", "build", "dist", "runtime",
+                  ".github", "kurulum"}
 ATLANAN_DOSYA = {BILGI, "Pixelcat.exe", "PixelKedi.exe"}
 ATLANAN_UZANTI = {".pyc", ".spec", ".yeni", ".geri"}
 

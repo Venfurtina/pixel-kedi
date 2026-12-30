@@ -12,17 +12,18 @@ EN = 380
 
 
 class GuncellemePenceresi(PikselPencere):
-    def __init__(self, bilgi, sprite, kurulabilir=None):
-        """bilgi: yeni sürümün bilgisi (guncelle.denetle). sprite: simgeler için. Sonuç: exec() ve `hep`."""
+    def __init__(self, bilgi, sprite, kurulabilir=None, yeniden_kurulum=False):
+        """bilgi: yeni sürümün bilgisi (guncelle.denetle). sprite: simgeler için. Sonuç: exec() ve `hep`.
+        yeniden_kurulum: bu sürüm kendiliğinden kurulamıyor; yeni kurulum programının sayfası önerilir."""
         T = dil.t
         super().__init__(T("guncelleme_var"))
-        self.kurulabilir = guncelle.KURULABILIR if kurulabilir is None else kurulabilir
+        self.kurulabilir = (guncelle.KURULABILIR if kurulabilir is None else kurulabilir) and not yeniden_kurulum
         g = self.govde
         g.addWidget(etiket(f"Pixel Kedi {bilgi['surum']}"))
         g.addWidget(etiket(T("guncelleme_simdiki").format(SURUM), SOLUK))
         aciklama = bilgi.get("notlar", {}).get(dil.secili()) or bilgi.get("notlar", {}).get("en") or ""
         if not self.kurulabilir:
-            aciklama = T("guncelleme_exe")
+            aciklama = T("guncelleme_kurulum" if yeniden_kurulum else "guncelleme_exe")
         if aciklama:
             g.addWidget(etiket(aciklama, SOLUK, sar=True))
         self.onay = PikselOnay(T("guncelleme_hep"), sprite.ikon("ik_tamam", 1))

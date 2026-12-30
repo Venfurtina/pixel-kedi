@@ -150,7 +150,8 @@ class Uygulama:
         self.kisayol = kisayol.Kisayol(qapp, self.gizle_goster)
         self.halka = HalkaMenu(self)
         # güncelleme: ağ işleri ayrı bir iş parçacığında yürür, sonuçları bu kuyruktan adım adım okunur
-        self.gun = dict(sonuc=queue.Queue(), is_=None, bilgi=None, soruldu=False, elle=False, durum="henüz denetlenmedi",
+        self.gun = dict(sonuc=queue.Queue(), is_=None, bilgi=None, soruldu=False, kurulum_soruldu=False, elle=False,
+                        durum="henüz denetlenmedi",
                         sonraki=time.monotonic() + 8.)
         self._kapanista = None                      # kapanış animasyonundan sonra çıkmak yerine yapılacak iş
         self._menu_kur()
@@ -914,6 +915,11 @@ class Uygulama:
                 self.guncelleme_sor()
         elif tur == "hazir":
             self._guncelleme_kur(*veri)
+        elif tur == "kurulum_gerekli":                   # bu sürüm ancak yeni kurulum programıyla kurulur
+            g["durum"] = f"yeniden kurulum gerekiyor: {g['bilgi']['surum']}"
+            if elle or not g["kurulum_soruldu"]:
+                g["kurulum_soruldu"] = True
+                self.guncelleme_sor(yeniden_kurulum=True)
 
     def _guncelleme_is(self, is_):
         g = self.gun
@@ -937,8 +943,9 @@ class Uygulama:
         if self._guncelleme_is(is_):
             g["elle"] = elle
 
-    def guncelleme_sor(self):
-        """Bulunan yeni sürüm için kur / sonra diye sorar. Tam ekran bir şey açıkken ya da kedi gizliyken bekler."""
+    def guncelleme_sor(self, yeniden_kurulum=False):
+        """Bulunan yeni sürüm için kur / sonra diye sorar. Tam ekran bir şey açıkken ya da kedi gizliyken bekler.
+        yeniden_kurulum: sürüm kendiliğinden kurulamıyor; yalnızca kurulum programının sayfası açılır."""
         g = self.gun
         if g["bilgi"] is None or self._cikiyor:
             return
@@ -946,11 +953,11 @@ class Uygulama:
             g["sonraki"] = min(g["sonraki"], time.monotonic() + 120.)      # uygun bir anda yeniden bakılır
             return
         g["soruldu"] = True
-        d = GuncellemePenceresi(g["bilgi"], self.sprite)
+        d = GuncellemePenceresi(g["bilgi"], self.sprite, yeniden_kurulum=yeniden_kurulum)
         if not d.exec():
             return
-        if not guncelle.KURULABILIR:                     # derlenmiş .exe: yalnızca sayfası açılır
-            QDesktopServices.openUrl(QUrl(guncelle.SAYFA_URL))
+        if not d.kurulabilir:                            # derlenmiş .exe ya da yeniden kurulum: indirme sayfası açılır
+            QDesktopServices.openUrl(QUrl(guncelle.INDIRME_URL))
             return
         if d.hep:
             self.ayarla("guncelleme", "otomatik")
@@ -962,6 +969,8 @@ class Uygulama:
         def is_():
             try:
                 g["sonuc"].put(("hazir", guncelle.indir_ve_hazirla()))
+            except guncelle.YenidenKurulumGerekli:
+                g["sonuc"].put(("kurulum_gerekli", None))
             except Exception as e:
                 g["sonuc"].put(("hata", str(e)))
 

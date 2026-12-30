@@ -11,13 +11,16 @@ def destekli():
 
 
 def parcalar():
-    """Kediyi başlatan program ve argümanları: derlenmiş .exe ise kendisi, değilse pythonw + pixel_kedi.py."""
+    """Kediyi başlatan program ve argümanları: derlenmiş .exe ise kendisi; kurulum programıyla kurulduysa
+    kendi başlatıcısı (runtime\\PixelKedi.exe) + pixel_kedi.py; değilse pythonw + pixel_kedi.py."""
     if getattr(sys, "frozen", False):
         return sys.executable, []
     kok = Path(__file__).resolve().parent.parent
     py = Path(sys.executable)
-    pyw = py.with_name("pythonw.exe")
-    return str(pyw if pyw.exists() else py), [str(kok / "pixel_kedi.py")]
+    if py.stem.lower() in ("python", "python3"):        # konsollu python: penceresiz eşi varsa o
+        pyw = py.with_name("pythonw.exe")
+        py = pyw if pyw.exists() else py
+    return str(py), [str(kok / "pixel_kedi.py")]
 
 
 def komut():
