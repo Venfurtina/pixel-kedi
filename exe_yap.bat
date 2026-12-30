@@ -4,6 +4,21 @@ setlocal
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" goto kurulmamis
 
+rem Calisan Pixelcat.exe yenisiyle degistirilemez (Windows dosyayi kilitler): once kapatilmasini bekler.
+:calisiyor_mu
+tasklist /FI "IMAGENAME eq Pixelcat.exe" /NH 2>nul | find /I "Pixelcat.exe" >nul
+if errorlevel 1 goto derle
+echo.
+echo  Pixelcat.exe su anda calisiyor. Calisirken yenisiyle degistirilemez.
+echo  Kediyi kapatin: kediye sag tiklayin, Cikis'i secin.
+echo  Kedi ortada yoksa: Ctrl+Shift+Esc ile Gorev Yoneticisi'ni acin,
+echo  listeden Pixelcat'i secip "Gorevi sonlandir" deyin.
+echo.
+echo  Kapattiktan sonra devam etmek icin bir tusa basin...
+pause >nul
+goto calisiyor_mu
+
+:derle
 echo.
 echo  Pixelcat.exe hazirlaniyor. Bu islem 2-5 dakika surebilir, lutfen bekleyin...
 echo.
@@ -16,6 +31,8 @@ if not exist "Pixelcat.exe" goto hata
 echo.
 echo  Hazir: bu klasordeki Pixelcat.exe
 echo  Tek basina calisir; istediginiz yere kopyalayabilir, baskasina gonderebilirsiniz.
+echo  Not: Pixelcat.exe kendini guncelleyemez, yeni surumu yalnizca bildirir.
+echo  Kendiliginden guncelleme icin kediyi baslat.bat ile acin.
 echo  (Ilk acilista Windows "bilinmeyen yayinci" uyarisi verebilir: Ek bilgi - Yine de calistir.)
 echo.
 pause
@@ -30,7 +47,10 @@ exit /b 1
 
 :hata
 echo.
-echo  Derleme basarisiz oldu. Yukaridaki hata yazisini kopyalayip gonderin.
+echo  Derleme basarisiz oldu.
+echo  Hata "PermissionError ... Pixelcat.exe" ise: eski Pixelcat.exe hala calisiyor
+echo  ya da baska bir program onu kullaniyor. Kediyi kapatip bu dosyayi yeniden calistirin.
+echo  Baska bir hataysa yukaridaki yaziyi kopyalayip gonderin.
 echo.
 pause
 exit /b 1

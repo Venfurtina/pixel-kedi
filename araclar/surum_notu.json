@@ -1,5 +1,5 @@
 {
- "tr": "Kedi artık kendini güncelleyebiliyor.",
- "en": "The cat can now update itself.",
- "de": "Die Katze kann sich jetzt selbst aktualisieren."
+ "tr": "exe_yap.bat artık çalışan Pixelcat.exe'yi fark edip kapatılmasını bekliyor.",
+ "en": "exe_yap.bat now notices a running Pixelcat.exe and waits for it to be closed.",
+ "de": "exe_yap.bat erkennt jetzt eine laufende Pixelcat.exe und wartet, bis sie geschlossen ist."
 }

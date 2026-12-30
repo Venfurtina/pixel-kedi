@@ -39,6 +39,11 @@ kayıt kendini düzeltir.
 
 `./baslat.sh` — ya da elle: `pip install -r requirements.txt` ardından `python -m kedi`.
 
+Exe'yi yeniden üretirken eski `Pixelcat.exe` çalışıyorsa Windows onu değiştirtmez
+("PermissionError ... Zugriff verweigert / Access is denied"); `exe_yap.bat` bunu fark eder ve
+kediyi kapatmanı bekler. `Pixelcat.exe` kendini güncelleyemez (yeni sürümü yalnızca bildirir);
+kendiliğinden güncelleme için kediyi `baslat.bat` ile aç.
+
 ## Kediyle neler yapılır
 
 | Ne yaparsan | Ne olur |
@@ -417,7 +422,7 @@ sonunda bir geçiş ölçütü vardır; karşılanmadan sonraki adıma geçilmez
 
 ### Önce: hazırlık (çevrimiçinden önce)
 
-Yapılanlar (sürüm 0.13.0): kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
+Yapılanlar (sürüm 0.13.1): kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
 bölünmesi, ilerlemeyi dışa / içe aktarma, tanılama raporu, hızlı gizleme, **avatar düzenleyici**
 (her kullanıcının kendine özgü tek bir kedisi: ad, renk, yaş, göz, kuyruk, kulak; çevrimiçinde
 kedilerin karışmasını azaltır).

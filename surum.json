@@ -1,16 +1,16 @@
 {
- "surum": "0.13.0",
+ "surum": "0.13.1",
  "notlar": {
-  "tr": "Kedi artık kendini güncelleyebiliyor.",
-  "en": "The cat can now update itself.",
-  "de": "Die Katze kann sich jetzt selbst aktualisieren."
+  "tr": "exe_yap.bat artık çalışan Pixelcat.exe'yi fark edip kapatılmasını bekliyor.",
+  "en": "exe_yap.bat now notices a running Pixelcat.exe and waits for it to be closed.",
+  "de": "exe_yap.bat erkennt jetzt eine laufende Pixelcat.exe und wartet, bis sie geschlossen ist."
  },
  "dosyalar": {
   ".gitignore": "b3d404563b4c73cc8722d74ed30fe07dbd44914ffd74dad92b195bad33ca69a1",
-  "README.md": "a9a0bc88686ee8772cb5dd44ec679ced61f3600edb5720935737522534cfd7a8",
+  "README.md": "da92c7b8d2dcf132b1f49f0f6503f1578951e888f99fa0a871f36f658a2de17e",
   "araclar/ses_uret.py": "e01d258d57b3396e9ddccaa6da82cde4e912c92730f21f949a88e47ee4f5626b",
   "araclar/sprite_uret.py": "36d5100b247463f6e86a3e2d85d16c5bf5ca5d3625950a09f8828f2b32a9b8dd",
-  "araclar/surum_notu.json": "6ff9f5ae4cb4979c153f67cfc7043faadb1421d3640b780294aa250a2e3c5766",
+  "araclar/surum_notu.json": "b1d787a28416229a6b174c6b95b5e8cfac14093a7734038f90ef22fb2363147b",
   "araclar/yayinla.py": "0aad3334c18d638ca34ca9a31adca6465abb29d680cc24f46ba1c8f63ca06fa2",
   "assets/efektler.json": "af3498f1582c2c224d8816ca37d64c2022cec47060c96153d818a25663d05d1c",
   "assets/efektler.png": "48216581d9a15b8a491de7a551236a6ebc3d4006d0a4e6c31e8b38cb27fdd690",
@@ -354,9 +354,9 @@
   "docs/kilo_ve_turler.png": "23ee6ffdfd6969977f67c0a4c9a196a659b030100cd9ad77e691f18a178e7cc7",
   "docs/olcek.png": "8ffc1f39e22570e9294682951e2e13a779e091e02e2a7e00237e352b8a63537d",
   "docs/rahat_kose.png": "eda3b39ea0e0b3ddbaf0666e2a7ce17392195df74e10d5bbf9147336b9971ff4",
-  "exe_yap.bat": "d9691b70c73424f89de63465b571a537967cc720517a8b9eae4aa0876a3691f2",
+  "exe_yap.bat": "a55ed074813b25d20ce7d475915c66e922e13bff176e66ce639c248ec693a4c7",
   "hata_goster.bat": "ee208adae960884bb08c915e7244d243b605003a99c6c7830fbf3e0696f526b7",
-  "kedi/__init__.py": "6e1e097d7c9e7bdd2a44d57c26a9e195e12940267272e4825779d05bd63d7c17",
+  "kedi/__init__.py": "b540f1a4a91c184cc41a994712b229f3f4d04680c7d7563d5391c817bc9fd45e",
   "kedi/__main__.py": "5aa3c4058818af05eb5e672440e9342f0744a000a5385961b568eefd6345c3fe",
   "kedi/acilis.py": "e27625d91c088c74d11a12a64df071259126ba1f4a380a613574a4c23217a74e",
   "kedi/avatar.py": "042cee67dd65dd0de6e5c7833d8fd4b6c3acb56bcbeb737a50a89081855dda41",
