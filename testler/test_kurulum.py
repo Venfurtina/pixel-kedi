@@ -112,8 +112,8 @@ def test_derleme_is_akisi():
 
 
 def test_uygulama_simgesi():
-    """Simge dosyası Windows'un kullandığı bütün boyları taşır: saydam zeminde, açık çerçeveli, simsiyah
-    parlak gözlü kedi."""
+    """Simge dosyası Windows'un kullandığı bütün boyları taşır: saydam zeminde, koyu çizgili beyaz kedi;
+    kocaman simsiyah parlak gözler, pembe yanaklar."""
     PIL = pytest.importorskip("PIL.Image")
     yol = KOK / "assets" / "kedi.ico"
     assert sorted(PIL.open(yol).info["sizes"]) == [(b, b) for b in (16, 24, 32, 48, 64, 128, 256)]
@@ -122,10 +122,11 @@ def test_uygulama_simgesi():
         im.size = (boy, boy)
         im.load()
         im = im.convert("RGBA")
-        renkler = {c[:3]: adet for adet, c in im.getcolors(maxcolors=4096) if c[3] == 255}
-        for gerekli in ((0x3f, 0x3a, 0x59), (0x05, 0x03, 0x08), (0xff, 0xff, 0xff), (0xff, 0xf8, 0xf0)):
-            assert gerekli in renkler, (boy, gerekli)    # kürk, simsiyah göz, parıltı, açık çerçeve
-        assert (0xff, 0xc7, 0xd6) not in renkler         # renkli zemin yok
-        saydam = sum(adet for adet, c in im.getcolors(maxcolors=4096) if c[3] == 0)
-        assert im.getpixel((0, 0))[3] == 0 and im.getpixel((boy - 1, 0))[3] == 0 and saydam > boy * boy * .12
-        assert renkler[(0x05, 0x03, 0x08)] >= renkler[(0xff, 0xff, 0xff)] * 2      # gözler iri: parıltıdan çok siyah
+        sayim = im.getcolors(maxcolors=4096)
+        renkler = {c[:3]: adet for adet, c in sayim if c[3] == 255}
+        for gerekli in ((0xff, 0xff, 0xff), (0x0a, 0x08, 0x10), (0x1d, 0x18, 0x26), (0xff, 0xa3, 0xba)):
+            assert gerekli in renkler, (boy, gerekli)    # beyaz kürk, simsiyah göz, koyu çizgi, pembe yanak
+        assert max(renkler, key=renkler.get) == (0xff, 0xff, 0xff)        # en çok beyaz: kedi beyazdır
+        saydam = sum(adet for adet, c in sayim if c[3] == 0)
+        assert im.getpixel((0, 0))[3] == 0 and im.getpixel((boy - 1, 0))[3] == 0 and saydam > boy * boy * .2
+        assert renkler[(0x0a, 0x08, 0x10)] > boy * boy * .05             # gözler iri

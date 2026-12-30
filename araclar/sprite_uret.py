@@ -2433,23 +2433,28 @@ def renk_dosyasi(hedef):
     (hedef / "renkler.json").write_text(json.dumps(veri, ensure_ascii=False, indent=1), "utf8")
 
 
-# Uygulama simgesi: sade bir kedi kafası (O-O). Kocaman, simsiyah, parıldayan gözler; minik pembe burun ve
-# anime tarzı küçük bir ağız; yanaklarda hafif pembelik. Zemin saydamdır; açık renk ince bir çerçeve
-# (çıkartma kenarı) koyu kediyi koyu görev çubuğunda da görünür kılar. Kafa her ana boyda (16, 24, 32)
-# ölçüyle çizilir; gözler, burun, ağız ve yanaklar her boy için elle yerleştirilir.
-SIMGE_RENK = dict(cikartma="#fff8f0", kurk="#3f3a59", kurk_acik="#5c557b", kurk_golge="#2b2742", kontur="#15111d",
-                  kulak="#ff9db4", yanak="#f77f9f", burun="#ffa3b8", agiz="#c9c2e2", halka="#7d7699")
-# k: gözün çevresindeki halka, K: simsiyah göz, w: parıltı, n: burun, a: ağız, b: yanak
-SIMGE_HARF = dict(k="halka", K="#050308", w="#ffffff", n="burun", a="agiz", b="yanak")
-SIMGE_GOZ = {32: ["..kkkk..", ".kKKKKk.", "kKwwKKKk", "kKwwKKKk", "kKKKKKKk", "kKKKKwKk", "kKKKKKKk", ".kKKKKk.", "..kkkk.."],
-             24: [".kkkk.", "kKKKKk", "kwwKKk", "kwwKKk", "kKKKKk", "kKKKwk", ".kkkk."],
-             16: [".kk.", "kwKk", "kKKk", "kKKk", ".kk."]}
+# Uygulama simgesi: elle çizilmiş çıkartma havasında beyaz bir kedi kafası. Kalın koyu çizgi, kocaman
+# simsiyah parıldayan gözler, minik pembe burun ve anime tarzı küçük ağız, pembe yanaklar, iki yanda
+# bıyıklar. Zemin saydamdır. Kafa her ana boyda (16, 24, 32) ölçüyle çizilir; gözler, burun, ağız,
+# yanaklar ve bıyıklar her boy için elle yerleştirilir.
+SIMGE_RENK = dict(kurk="#ffffff", kurk_golge="#e7e2ef", kontur="#1d1826", yanak="#ffa3ba", burun="#ff8fa9", kulak="#ffc4d2")
+# K: simsiyah göz, w: parıltı, n: burun, a: ağız, b: yanak, c: bıyık
+SIMGE_HARF = dict(K="#0a0810", w="#ffffff", n="burun", a="kontur", b="yanak", c="kontur")
+SIMGE_GOZ = {32: ["..KKK..", ".KKKKK.", "KwwKKKK", "KwwKKKK", "KKKKKKK", "KKKKwKK", ".KKKKK.", "..KKK.."],
+             24: [".KKK.", "KwwKK", "KwwKK", "KKKKK", "KKKwK", ".KKK."],
+             16: ["wKK", "KKK", "KKK", ".K."]}
 SIMGE_YUZ = {      # gözlerin sol üst köşeleri ve öbür parçalar: (x, y, desen)
-    32: dict(goz=((6, 13), (18, 13)), parca=[(15, 22, ["nn"]), (13, 24, ["a.aa.a", ".a..a."]),
-                                             (3, 23, ["bbb", "bbb"]), (26, 23, ["bbb", "bbb"])]),
-    24: dict(goz=((4, 9), (14, 9)), parca=[(11, 16, ["nn"]), (9, 18, ["a.aa.a", ".a..a."]),
-                                           (2, 17, ["bb", "bb"]), (20, 17, ["bb", "bb"])]),
-    16: dict(goz=((2, 6), (10, 6)), parca=[(7, 11, ["nn"]), (6, 12, ["a..a", ".aa."]), (1, 11, ["b"]), (14, 11, ["b"])]),
+    32: dict(goz=((7, 14), (18, 14)), parca=[(15, 21, ["nn"]), (13, 23, ["a.aa.a", ".a..a."]),
+                                             (5, 23, ["bbb", "bbb"]), (24, 23, ["bbb", "bbb"]),
+                                             (0, 18, ["cc..", "..cc"]), (0, 22, ["..cc", "cc.."]),
+                                             (28, 18, ["..cc", "cc.."]), (28, 22, ["cc..", "..cc"])]),
+    24: dict(goz=((5, 10), (14, 10)), parca=[(11, 16, ["nn"]), (9, 17, ["a.aa.a", ".a..a."]),
+                                             (3, 17, ["bb", "bb"]), (19, 17, ["bb", "bb"]),
+                                             (0, 13, ["cc.", "..c"]), (0, 16, ["..c", "cc."]),
+                                             (21, 13, [".cc", "c.."]), (21, 16, ["c..", ".cc"])]),
+    16: dict(goz=((4, 7), (9, 7)), parca=[(7, 10, ["nn"]), (7, 11, ["aa"]), (2, 11, ["b"]), (13, 11, ["b"]),
+                                          (0, 8, ["c.", ".c"]), (0, 11, [".c", "c."]),
+                                          (14, 8, [".c", "c."]), (14, 11, ["c.", ".c"])]),
 }
 
 
@@ -2469,10 +2474,10 @@ def simge(n=32):
         s1, s2, s3 = yan(a, b), yan(b, c), yan(c, a)
         return ((s1 >= 0) & (s2 >= 0) & (s3 >= 0)) | ((s1 <= 0) & (s2 <= 0) & (s3 <= 0))
 
-    def kafa_(dx=0., dy=0.):                             # geniş, tombul yanaklı kafa ve iki kulak
-        m = el(16, 18.6, 12.6, 9.6, dx, dy) | el(16, 21.6, 13.4, 7.0, dx, dy)
+    def kafa_(dx=0., dy=0.):                             # yuvarlak, tombul yanaklı kafa ve iki kulak
+        m = el(16, 19.0, 10.8, 9.0, dx, dy) | el(16, 21.6, 11.4, 6.6, dx, dy)
         for s in (-1, 1):
-            m |= ucgen_((16 + s * 12.6, 17.0), (16 + s * 4.4, 11.4), (16 + s * 11.2, 2.6), dx, dy)
+            m |= ucgen_((16 + s * 10.6, 16.0), (16 + s * 3.4, 11.6), (16 + s * 9.4, 3.8), dx, dy)
         return m
 
     def genislet(m):                                     # bir piksel dışa doğru
@@ -2487,13 +2492,11 @@ def simge(n=32):
         out[m] = (*hexc(SIMGE_RENK.get(renk, renk)), 255)
 
     m = kafa_()
-    boya(genislet(genislet(m)), "cikartma")              # en dışta açık renk çerçeve
-    boya(genislet(m), "kontur")
+    boya(genislet(m), "kontur")                          # koyu dış çizgi
     boya(m, "kurk")
-    boya(m & ~kafa_(1.2, 1.7), "kurk_acik")              # sol üstten gelen yumuşak ışık
-    boya(m & ~kafa_(0., -1.8) & (yy > 21 * k), "kurk_golge")      # çene altı
+    boya(m & ~kafa_(-1.0, -1.6) & (yy > 20 * k), "kurk_golge")    # altta ve sağda hafif gölge
     for s in (-1, 1):
-        boya(ucgen_((16 + s * 11.2, 13.6), (16 + s * 7.0, 11.4), (16 + s * 10.6, 5.8)) & m, "kulak")
+        boya(ucgen_((16 + s * 9.4, 13.0), (16 + s * 6.2, 11.6), (16 + s * 8.9, 7.2)) & m, "kulak")
 
     def harita(x0, y0, satirlar):
         for j, satir in enumerate(satirlar):
