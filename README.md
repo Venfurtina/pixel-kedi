@@ -378,10 +378,11 @@ kendiliğinden geri gelir.
 
 ## Kayıt (takılırsa ne olduğunu anlamak için)
 
-Kedi, başına geleni ayar klasöründeki iki dosyaya yazar (`kedi/gunluk.py`):
+Kedi, başına geleni ayar klasöründeki dosyalara yazar (`kedi/gunluk.py`):
 
 - `kedi.log`: bu açılışın kaydı
-- `kedi.onceki.log`: bir önceki açılışın kaydı (kedi takılıp yeniden açılınca kanıt kaybolmasın)
+- `kedi.onceki.log`, `kedi.onceki2.log`, `kedi.onceki3.log`: önceki üç açılışın kayıtları (kedi
+  takılıp birkaç kez yeniden açılsa da kanıt kaybolmasın)
 
 Windows'ta klasör `%APPDATA%\pixel-kedi` (Başlat → Çalıştır'a bunu yazınca açılır). Kayıtta sürüm,
 güncelleme adımları, hatalar ve ana döngü altı saniyeden uzun yanıt vermezse o an programın ne

@@ -22,9 +22,54 @@ def test_onceki_kayit_saklanir(tmp_path):
     satirlar = gunluk.son_satirlar(tmp_path, 5)
     assert satirlar[0] == "--- kedi.onceki.log" and "--- kedi.log" in satirlar and satirlar[-1].endswith("ikinci açılış")
     assert gunluk.son_satirlar(tmp_path / "yok") == []
-    gunluk.baslat(tmp_path, bekci=False)                 # boş olmayan kayıt yine saklanır; boşsa eskisi korunur
+    gunluk.baslat(tmp_path, bekci=False)                 # boş olmayan kayıt yine saklanır; boş kayıt eskileri itmez
+    gunluk.baslat(tmp_path, bekci=False)
     gunluk.baslat(tmp_path, bekci=False)
     assert "ikinci açılış" in (tmp_path / gunluk.ONCEKI).read_text("utf8")
+    assert "birinci açılış" in (tmp_path / gunluk.ESKILER[1]).read_text("utf8")
+    # kedi takılıp birkaç kez yeniden açılsa da kanıt kaybolmaz: son dört açılış saklanır
+    for i in range(3, 7):
+        gunluk.yaz(f"{i}. açılış")
+        gunluk.baslat(tmp_path, bekci=False)
+    icerik = [(tmp_path / ad).read_text("utf8") for ad in gunluk.ESKILER]
+    assert ["6. açılış" in icerik[0], "5. açılış" in icerik[1], "4. açılış" in icerik[2]] == [True] * 3
+    assert sorted(p.name for p in tmp_path.glob("kedi*.log") if p.name != gunluk.COKME) == sorted((gunluk.AD,) + gunluk.ESKILER)
+    sirali = [x for x in gunluk.son_satirlar(tmp_path, 3) if x.startswith("---")]
+    assert sirali[:3] == ["--- kedi.onceki3.log", "--- kedi.onceki2.log", "--- kedi.onceki.log"]
+
+
+def test_takilmis_kedi_dosyayi_tutarken_kayit_saklanir(tmp_path):
+    """Kayıt dosyası açık tutulmaz: başka bir süreç (takılmış kedi) yazmaya devam ederken yeniden açılan kedi
+    eski kaydı saklayabilir; takılmış kedinin sonradan yazdıkları da kaybolmaz."""
+    import subprocess
+    betik = tmp_path / "takilan.py"
+    betik.write_text(f"""
+import sys, time
+sys.path.insert(0, {str(__import__('pathlib').Path(__file__).resolve().parent.parent)!r})
+from kedi import gunluk
+gunluk.baslat({str(tmp_path / 'kayit')!r}, bekci=False)
+gunluk.yaz("takilan kedi: acildim")
+print("hazir", flush=True)
+sys.stdin.readline()
+gunluk.yaz("takilan kedi: sonradan yazdim")
+print("yazdim", flush=True)
+time.sleep(30)
+""", "utf8")
+    p = subprocess.Popen([sys.executable, str(betik)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert p.stdout.readline().strip() == "hazir"
+        gunluk.baslat(tmp_path / "kayit", bekci=False)   # kedi yeniden açıldı (öbürü hâlâ çalışıyor)
+        gunluk.yaz("yeni kedi: acildim")
+        assert "takilan kedi: acildim" in (tmp_path / "kayit" / gunluk.ONCEKI).read_text("utf8")
+        p.stdin.write("\n")
+        p.stdin.flush()
+        assert p.stdout.readline().strip() == "yazdim"
+        hepsi = "".join((tmp_path / "kayit" / ad).read_text("utf8") for ad in (gunluk.ONCEKI, gunluk.AD))
+        assert all(x in hepsi for x in ("takilan kedi: acildim", "yeni kedi: acildim", "takilan kedi: sonradan yazdim"))
+    finally:
+        p.kill()
+        p.wait()
+    gunluk.baslat(tmp_path, bekci=False)
 
 
 def test_kayit_sinirsiz_buyumez(tmp_path, monkeypatch):

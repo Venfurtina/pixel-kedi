@@ -301,10 +301,7 @@ def cift():
         kapat()
         kal("Çift açılış", f"takılmış kedinin yerine yenisi geçemedi: {durum}\n{hata_yazisi(KURULU)}")
     # takılan kedi iz bıraktı mı: bekçi, ana döngünün durduğunu ve o an ne yapıldığını kayda yazmış olmalı
-    kayit = ""
-    for ad in ("kedi.onceki.log", "kedi.log"):
-        if (AYAR / ad).exists():
-            kayit += (AYAR / ad).read_text("utf8", errors="replace")
+    kayit = "".join(p.read_text("utf8", errors="replace") for p in sorted(AYAR.glob("kedi*.log")))
     if "ANA DÖNGÜ YANIT VERMİYOR" not in kayit or "_yokla" not in kayit:
         kapat()
         kal("Çift açılış", f"takılan kedi kayda iz bırakmadı:\n{kayit[-1200:]}")
@@ -329,9 +326,8 @@ def telas():
     kapat()
     dal = eski_surum_yap()
     ayar_yaz(guncelleme="otomatik")
-    for ad in ("kedi.log", "kedi.onceki.log"):
-        if (AYAR / ad).exists():
-            (AYAR / ad).unlink()
+    for p in AYAR.glob("kedi*.log"):
+        p.unlink()
     c = KURULU / ".guncelleme"
     t = time.time()
     ac(KURULU, PIXEL_KEDI_DENEME_YAVAS="8")               # dosyalar yerine konmadan önce 8 sn bekler (kilidi tutarak)
@@ -359,10 +355,7 @@ def telas():
         saglam = saglam + 1 if tamam else 0
         if saglam >= 4:                                   # 8 sn boyunca aynı sağlam durum
             break
-    kayit = ""
-    for ad in ("kedi.onceki.log", "kedi.log"):
-        if (AYAR / ad).exists():
-            kayit += f"--- {ad}\n" + (AYAR / ad).read_text("utf8", errors="replace")
+    kayit = "".join(f"--- {p.name}\n" + p.read_text("utf8", errors="replace") for p in sorted(AYAR.glob("kedi*.log")))
     if saglam < 4 or (c / "atla.json").exists() or "Traceback" in kayit or "dönüldü" in kayit \
             or (KURULU / "benim_dosyam.txt").read_text("utf8") != "kullanıcının dosyası":
         kapat()
