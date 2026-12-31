@@ -7,6 +7,8 @@
     python kurulum/dene.py sor          aynısı "önce sor" kipinde: pencere açıkken kedi yaşıyor mu, "Kur" kuruyor mu?
     python kurulum/dene.py cift         kedi ikinci kez açılınca tek kedi kalıyor mu (eskisi takılmış olsa da)?
     python kurulum/dene.py telas        güncelleme kurulurken (yavaş antivirüs taklidi) kedi yeniden açılırsa bozuluyor mu?
+    python kurulum/dene.py engel        güncelleme hiç kurulamıyorsa kedi döngüye girmeden şimdiki sürümle kalıyor mu?
+    python kurulum/dene.py pencere      kedi gerçek bir pencerenin üstündeyken donuyor mu?
     python kurulum/dene.py kaldir       kaldırır; klasör ve kayıtlar gidiyor mu?
     python kurulum/dene.py yukseltme    eski sürümün üstüne kurar; eski kedi kapanıyor, kısayollar yenileniyor mu?
 
@@ -320,6 +322,88 @@ def cift():
     kapat()
 
 
+PENCERE_KOMUTU = ("Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; "
+                  "$f.Text = 'Pixel Kedi deneme penceresi'; $f.StartPosition = 'Manual'; $f.Left = 180; $f.Top = 260; "
+                  "$f.Width = 520; $f.Height = 240; $f.TopMost = $true; [System.Windows.Forms.Application]::Run($f)")
+
+
+def pencere():
+    """Ekrana gerçek bir pencere açılır ve kedi onun üstüne konur. Kedi orada donmamalı: ana döngü hata vermeden
+    dönmeli. (Pencere kimliği bir sayıdır; onu eşya rafı gibi okuyan bir hata kediyi pencereye çıkar çıkmaz donduruyordu.)"""
+    kapat()
+    ayar_yaz(guncelleme="kapali")
+    for p in AYAR.glob("kedi*.log"):
+        p.unlink()
+    nabiz = KOK / "build" / "nabiz.json"
+    if nabiz.exists():
+        nabiz.unlink()
+    acik = subprocess.Popen(["powershell", "-NoProfile", "-Command", PENCERE_KOMUTU])
+    try:
+        time.sleep(6)
+        if acik.poll() is not None:
+            kal("Pencere üstünde", f"deneme penceresi açılamadı (çıkış {acik.returncode})")
+        ac(KURULU, PIXEL_KEDI_DENEME_PENCERE="1", PIXEL_KEDI_DENEME_NABIZ=str(nabiz))
+        ornekler, t = [], time.time()
+        while time.time() - t < 30:
+            time.sleep(.5)
+            try:
+                ornekler.append(json.loads(nabiz.read_text("utf8")))
+            except (OSError, ValueError):
+                pass
+        kayit = "".join(f"--- {p.name}\n" + p.read_text("utf8", errors="replace") for p in sorted(AYAR.glob("kedi*.log")))
+        ustunde = [n for n in ornekler if n.get("pencerede")]
+        sorun = [ad for ad, var in (("kedi pencerenin üstüne kondu", len(ustunde) >= 10),
+                                    ("pencerenin üstündeyken ana döngü ilerledi",
+                                     len(ustunde) >= 2 and ustunde[-1]["sayac"] - ustunde[0]["sayac"] >= 10),
+                                    ("ana döngü hata vermedi", all(n.get("hata") == 0 for n in ornekler)),
+                                    ("kayıtta hata yok", "ana döngüde hata" not in kayit and "Traceback" not in kayit),
+                                    ("tek kedi çalışıyor", len(surecler()) == 1)) if not var]
+        if sorun:
+            kal("Pencere üstünde", "sağlanmayan: " + ", ".join(sorun) + f"\nörnekler: {ornekler[:3]} … {ornekler[-3:]}\n{kayit[-1500:]}")
+        bildir("Pencere üstünde", f"kedi gerçek bir pencerenin üstündeyken {len(ustunde)} örnekte ana döngü hatasız ilerledi "
+                                  f"(nabız {ustunde[0]['sayac']} -> {ustunde[-1]['sayac']})")
+    finally:
+        kapat()
+        acik.kill()
+
+
+def engel():
+    """Güncelleme indirilir ama dosyalar yerine konamaz (dosyaları değiştirtmeyen antivirüs taklidi). Kedi şimdiki
+    sürümle bir kez geri gelmeli; sonra kendiliğinden yeniden denememeli (sürekli kaybolup gelmemeli)."""
+    kapat()
+    dal = eski_surum_yap()
+    ayar_yaz(guncelleme="otomatik")
+    for p in AYAR.glob("kedi*.log"):
+        p.unlink()
+    c = KURULU / ".guncelleme"
+    t = time.time()
+    ac(KURULU, PIXEL_KEDI_DENEME_ENGEL="1")
+    gorulen = []                                          # zaman içinde görülen süreç numaraları
+    while time.time() - t < 75:
+        time.sleep(1.)
+        for pid in surecler():
+            if pid not in gorulen:
+                gorulen.append(pid)
+    kayit = "".join(f"--- {p.name}\n" + p.read_text("utf8", errors="replace") for p in sorted(AYAR.glob("kedi*.log")))
+    erteleme = json.loads((c / "ertele.json").read_text("utf8")) if (c / "ertele.json").exists() else {}
+    sorun = [ad for ad, var in (("sürüm değişmedi", surum(KURULU) == "0.0.1"),
+                                ("tek kedi çalışıyor", len(surecler()) == 1),
+                                ("kedi yalnızca bir kez yeniden başladı", len(gorulen) == 2),
+                                ("kurulum bir kez denendi", kayit.count("güncelleme KURULAMADI") == 1),
+                                ("sürüm ertelendi", erteleme.get("sayi") == 1),
+                                ("kayıtta bekletildiği yazıyor", "sonra yeniden denenecek" in kayit),
+                                ("yarım iş kalmadı", not (c / "islem.json").exists() and not (c / "deneme.json").exists()),
+                                ("hata dökümü yok", "Traceback" not in kayit),
+                                ("kullanıcının dosyası yerinde",
+                                 (KURULU / "benim_dosyam.txt").read_text("utf8") == "kullanıcının dosyası")) if not var]
+    if sorun:
+        kapat()
+        kal("Kurulamayan güncelleme", "sağlanmayan: " + ", ".join(sorun) + f"\nsüreçler: {gorulen}, erteleme: {erteleme}\n{kayit[-1800:]}")
+    bildir("Kurulamayan güncelleme", f"dosyalar yerine konamadı ({dal}): kedi şimdiki sürümle bir kez geri geldi, 75 sn boyunca "
+                                     "yeniden denemedi (süreç sayısı 2), sürüm ertelendi, nedeni kayda yazıldı")
+    kapat()
+
+
 def kilit_tutuluyor(yol):
     """Güncelleme kilidini şu an bir süreç tutuyor mu (yani dosyalar şu an yerine konuyor mu)?"""
     import msvcrt
@@ -463,4 +547,4 @@ def test():
 
 if __name__ == "__main__":
     {"test": test, "paket": paket, "kurulum": kurulum, "guncelleme": guncelleme, "sor": sor, "cift": cift,
-     "kaldir": kaldir, "yukseltme": yukseltme, "telas": telas}[sys.argv[1]]()
+     "kaldir": kaldir, "yukseltme": yukseltme, "telas": telas, "engel": engel, "pencere": pencere}[sys.argv[1]]()
