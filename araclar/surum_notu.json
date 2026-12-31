@@ -1,5 +1,5 @@
 {
- "tr": "Güncelleme sağlamlaştı: kurulurken ekranda bilgi çıkar, kedi yeniden açılsa da bozulmaz; takılırsa kendini toparlar.",
- "en": "Sturdier updates: a note shows while installing, reopening the cat can't break it, and a stuck cat recovers.",
- "de": "Robustere Updates: Hinweis während der Installation, erneutes Öffnen stört nicht, eine hängende Katze erholt sich."
+ "tr": "Önemli düzeltme: kedi bir pencerenin üstüne çıkınca donuyordu. Ayrıca kurulamayan güncelleme artık yinelenip durmaz.",
+ "en": "Important fix: the cat froze when it climbed onto a window. Also, an update that can't install no longer keeps retrying.",
+ "de": "Wichtiger Fix: Die Katze fror ein, sobald sie auf ein Fenster kletterte. Fehlgeschlagene Updates wiederholen sich nicht mehr."
 }

@@ -672,6 +672,100 @@ def test_ana_dongu_hatasi_kediyi_dondurmaz(uygulama, tmp_path):
     gunluk.baslat(tmp_path / "kayit2", bekci=False)
 
 
+def test_kurulamayan_surum_ertelenir(uygulama):
+    """Dosyalar yerine konamazsa (antivirüs engelliyor olabilir) sürüm ertelenir: kedi her açılışta yeniden
+    kurmaya kalkıp sürekli yeniden başlamaz, her açılışta yeniden sormaz. Menüden elle istenirse yine denenir."""
+    import time
+    from kedi import uygulama as U
+    u, kok, olay, monkeypatch, qapp = uygulama
+    once = agac(kok)
+    u.ayarla("guncelleme", "otomatik")
+    monkeypatch.setattr(guncelle, "indir", sahte_indir(bilgi_bayt(YENI, "1.1.0"), arsiv(YENI, "1.1.0"), olay["istek"]))
+
+    def engelli(kaynak, hedef):
+        raise PermissionError(13, "antivirüs engelledi", str(hedef))
+
+    monkeypatch.setattr(guncelle, "_yerlestir", engelli)
+    monkeypatch.delenv("PIXEL_KEDI_KURULAMADI", raising=False)
+    assert not guncelle.ertelendi("1.1.0", kok)
+    u.gun["sonraki"] = 0.
+    assert _isle(u, qapp, lambda: olay["yeniden"] == 1, 8.), u.gun["durum"]
+    assert agac(kok) == once and os.environ.pop("PIXEL_KEDI_KURULAMADI") == "1"       # hiçbir şey değişmedi
+    yol = kok / kurtar.CALISMA / guncelle.ERTELE
+    kayit = kurtar.oku(yol)
+    assert kayit["surum"] == "1.1.0" and kayit["sayi"] == 1 and "PermissionError" in kayit["neden"]
+    assert guncelle.ertelendi("1.1.0", kok) and not guncelle.ertelendi("1.2.0", kok)
+    # yeniden açılan kedi (aynı ayarlarla): yeni sürümü görür ama kendiliğinden kurmaya kalkmaz
+    u2 = U.Uygulama(qapp)
+    try:
+        istek = len(olay["istek"])
+        u2.gun["sonraki"] = 0.
+        assert _isle(u2, qapp, lambda: "kurulamamıştı" in u2.gun["durum"], 6.), u2.gun["durum"]
+        assert not _isle(u2, qapp, lambda: olay["yeniden"] > 1 or len(olay["istek"]) > istek + 1, 1.2)
+        assert olay["istek"][istek:] == [guncelle.BILGI_URL] and not any(k.bitti for k in u2.kediler)
+        # "önce sor" kipinde de kendiliğinden sormaz; menüden elle istenince sorar
+        gorulen = []
+        sahte_pencere(monkeypatch, gorulen, lambda: 0)
+        u2.ayarla("guncelleme", "sor")
+        u2.gun["sonraki"] = 0.
+        assert not _isle(u2, qapp, lambda: bool(gorulen), 1.5)
+        u2.guncelleme_denetle(elle=True)
+        assert _isle(u2, qapp, lambda: len(gorulen) == 1, 6.), u2.gun["durum"]
+        # süre dolunca (ilk seferde bir saat) yeniden kendiliğinden sorar
+        kurtar.yaz(yol, {**kayit, "zaman": time.time() - guncelle.ERTELEME - 5})
+        assert not guncelle.ertelendi("1.1.0", kok)
+        u2.gun["soruldu"], u2.gun["sonraki"] = False, 0.
+        assert _isle(u2, qapp, lambda: len(gorulen) == 2, 6.), u2.gun["durum"]
+    finally:
+        u2._bitir()
+    # her başarısızlıkta bekleme iki katına çıkar (en çok bir gün); başka sürüm sayacı sıfırlar
+    guncelle.ertele("1.1.0", "yine olmadı", kok)
+    assert kurtar.oku(yol)["sayi"] == 2
+    kurtar.yaz(yol, {**kurtar.oku(yol), "zaman": time.time() - guncelle.ERTELEME - 5})
+    assert guncelle.ertelendi("1.1.0", kok)
+    kurtar.yaz(yol, {**kurtar.oku(yol), "zaman": time.time() - 2 * guncelle.ERTELEME - 5})
+    assert not guncelle.ertelendi("1.1.0", kok)
+    kurtar.yaz(yol, dict(surum="1.1.0", zaman=time.time() - guncelle.EN_COK_ERTELEME - 5, sayi=40, neden=""))
+    assert not guncelle.ertelendi("1.1.0", kok)
+    guncelle.ertele("1.2.0", "", kok)
+    assert kurtar.oku(yol)["sayi"] == 1 and not guncelle.ertelendi("1.1.0", kok)
+    for bozuk in ({"surum": "1.2.0"}, {"surum": "1.2.0", "zaman": "dün", "sayi": 1}, {"surum": "1.2.0", "zaman": 1, "sayi": 0}, []):
+        kurtar.yaz(yol, bozuk)
+        assert not guncelle.ertelendi("1.2.0", kok)
+    # kurulum başarıyla onaylanınca erteleme kaydı silinir
+    monkeypatch.undo()
+    guncelle.ertele("1.1.0", "", kok)
+    b, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(YENI, "1.1.0")))
+    guncelle.uygula(b, hazir, kok)
+    kurtar.baslangic(kok)
+    assert guncelle.onayla(kok) == "1.1.0" and not yol.exists()
+
+
+def test_indirilemezse_haber_verir(uygulama):
+    """Kullanıcı "Kur" dedi ama güncelleme indirilemedi (ağ engelli olabilir): bilgi kutusu kapanır, haber verilir;
+    kedi yerinde kalır."""
+    u, kok, olay, monkeypatch, qapp = uygulama
+    once = agac(kok)
+    bilgi = bilgi_bayt(YENI, "1.1.0")
+
+    def yarim(url, en_cok, sure=0):
+        olay["istek"].append(url)
+        if url == guncelle.BILGI_URL:
+            return bilgi
+        raise guncelle.GuncellemeHatasi("indirilemedi: bağlantı engellendi")
+
+    monkeypatch.setattr(guncelle, "indir", yarim)
+    gorulen, haberler = [], []
+    sahte_pencere(monkeypatch, gorulen, lambda: 1)
+    monkeypatch.setattr(u.tepsi, "showMessage", lambda baslik, metin, *a: haberler.append(metin))
+    u.gun["sonraki"] = 0.
+    assert _isle(u, qapp, lambda: len(haberler) == 1, 6.), u.gun["durum"]
+    assert haberler == ["Güncelleme indirilemedi; şimdiki sürümle devam ediliyor."]
+    assert u._durum_kutusu is not None and not u._durum_kutusu.isVisible()
+    assert "bağlantı engellendi" in u.gun["durum"] and agac(kok) == once and olay["yeniden"] == 0
+    assert not u._cikiyor and not any(k.bitti for k in u.kediler)
+
+
 def test_kurulum_sirasinda_kapanma_bekletilir(uygulama):
     """Dosyalar yerine konurken yeni bir kedi açılır ya da çıkış istenirse kurulum yarıda bırakılmaz."""
     u, kok, olay, monkeypatch, qapp = uygulama

@@ -425,8 +425,10 @@ class Uygulama:
             self.dunya_zamani = 0.                   # zemin ve üstündeki her şey onunla birlikte gitsin
             self._kaydi = simdi
         plat = k.platform
-        if (plat is not None and not plat.zemin and plat.kimlik[0] not in ESYA_RAFLARI
-                and pencereler.kutu(plat.kimlik) != self._ham.get(plat.kimlik)):
+        # Kedi gerçek bir pencerenin üstünde mi? (Pencerenin kimliği işletim sisteminin verdiği bir sayıdır;
+        # eşya raflarınınki ("agac", 0) gibi bir çifttir. Sayıyı çift gibi okumak her adımda hata verip kediyi dondururdu.)
+        pencerede = plat is not None and not plat.zemin and not isinstance(plat.kimlik, tuple)
+        if pencerede and pencereler.kutu(plat.kimlik) != self._ham.get(plat.kimlik):
             self.dunya_zamani = 0.                   # altındaki pencere kıpırdadı: hemen yeniden oku,
             self._kaydi = simdi                      # ve bir süre sık adım at ki takılmadan birlikte kaysın
         if simdi >= self.dunya_zamani:
@@ -974,11 +976,19 @@ class Uygulama:
             self._bitir()
             return True
         d = self._deneme
+        k = self.kedi
+        pencerede = k.platform is not None and not k.platform.zemin and not isinstance(k.platform.kimlik, tuple)
+        if d["pencere"] and not pencerede and not k.gorunmez and k.durum == "yer":
+            for p in self.dunya.platformlar:             # (deneme: kedi gerçek bir pencerenin üstüne konur)
+                if not p.zemin and not isinstance(p.kimlik, tuple):
+                    k.x, k.y, k.vx, k.vy, k.platform = (p.x0 + p.x1) / 2, p.y, 0., 0., p
+                    break
         if d["nabiz"]:
             d["sayac"] += 1
             try:
                 with open(d["nabiz"], "w", encoding="utf8") as f:
-                    f.write(f'{{"sayac": {d["sayac"]}, "soru": {str(self._soru_acik).lower()}, "surum": "{SURUM}"}}')
+                    f.write(f'{{"sayac": {d["sayac"]}, "soru": {str(self._soru_acik).lower()}, "surum": "{SURUM}", '
+                            f'"pencerede": {str(pencerede).lower()}, "hata": {self._hata_ardarda}}}')
             except OSError:
                 pass
         if d["takil"] and simdi - d["baslangic"] > d["takil"]:
@@ -990,13 +1000,15 @@ class Uygulama:
         """Yalnızca derleme makinesindeki denemeler (kurulum/dene.py) için; ortam değişkenleriyle açılır:
         PIXEL_KEDI_DENEME_NABIZ: yarım saniyede bir yazılan dosya (kedinin döngüsü çalışıyor mu?)
         PIXEL_KEDI_DENEME_YANIT: "kur" ya da "sonra"; güncelleme penceresi birkaç saniye sonra böyle yanıtlanır
-        PIXEL_KEDI_DENEME_TAKIL: bu kadar saniye sonra kedi yanıt vermez olur"""
+        PIXEL_KEDI_DENEME_TAKIL: bu kadar saniye sonra kedi yanıt vermez olur
+        PIXEL_KEDI_DENEME_PENCERE: kedi, ekrandaki gerçek bir pencerenin üstüne konur (orada donuyor mu?)"""
         try:
             takil = float(os.environ.get("PIXEL_KEDI_DENEME_TAKIL", "0") or 0)
         except ValueError:
             takil = 0.
         return dict(nabiz=os.environ.get("PIXEL_KEDI_DENEME_NABIZ", ""), yanit=os.environ.get("PIXEL_KEDI_DENEME_YANIT", ""),
-                    takil=takil, baslangic=time.perf_counter(), sayac=0)
+                    takil=takil, baslangic=time.perf_counter(), sayac=0,
+                    pencere=bool(os.environ.get("PIXEL_KEDI_DENEME_PENCERE")))
 
     def _kapanis_bitti(self):
         """Kediler puf diye gitti: uygulama kapanır; bekleyen bir güncelleme varsa önce o kurulur."""
@@ -1019,7 +1031,7 @@ class Uygulama:
         elle, g["elle"] = g["elle"], False
         if tur in ("kuruldu", "kurulamadi"):             # dosyalar yerine kondu (ya da konamadı, geri alındı)
             if tur == "kurulamadi":                      # hiçbir şey değişmedi: eski sürümle yeniden açılır
-                g["durum"] = f"kurulamadı: {veri}"
+                g["durum"] = f"kurulamadı: {veri}"       # (sürüm ertelendi: hemen yeniden denenmez, sorulmaz)
                 os.environ["PIXEL_KEDI_KURULAMADI"] = "1"
             gunluk.yaz(f"güncelleme {'kuruldu' if tur == 'kuruldu' else 'KURULAMADI'}: {veri}; yeniden başlatılıyor")
             self.yeniden_baslat()
@@ -1027,7 +1039,9 @@ class Uygulama:
         if tur == "hata":
             g["durum"] = f"hata: {veri}"
             gunluk.yaz("güncelleme hatası:", veri)
-            self._durum_gizle()
+            if self._durum_kutusu is not None and self._durum_kutusu.isVisible():
+                self._durum_gizle()                      # kullanıcı "Kur" demişti: indirilemediğini bilsin
+                self.tepsi.showMessage("Pixel Kedi", T("guncelleme_indirilemedi"), self.tepsi.icon(), 10000)
             if elle:
                 QTimer.singleShot(0, lambda: self._mesaj(f"{T('guncelleme_hata')}\n{veri}"))
         elif tur == "bilgi" and veri is None:
@@ -1037,7 +1051,10 @@ class Uygulama:
         elif tur == "bilgi":
             g["bilgi"], g["durum"] = veri, f"yeni sürüm var: {veri['surum']}"
             gunluk.yaz(f"yeni sürüm var: {veri['surum']} (kip: {self.ayar['guncelleme']}, elle: {elle})")
-            if guncelle.KURULABILIR and self.ayar["guncelleme"] == "otomatik" and not elle:
+            if not elle and guncelle.ertelendi(veri["surum"]):       # yakın zamanda kurulamadı: bekletilir
+                g["durum"] = f"yeni sürüm var: {veri['surum']} (kurulamamıştı; sonra yeniden denenecek)"
+                gunluk.yaz(g["durum"])
+            elif guncelle.KURULABILIR and self.ayar["guncelleme"] == "otomatik" and not elle:
                 self._guncelleme_indir()
             elif elle or not g["soruldu"]:
                 g["soruldu"] = True
@@ -1172,7 +1189,9 @@ class Uygulama:
                 ozet = guncelle.uygula(bilgi, hazir)
                 g["sonuc"].put(("kuruldu", f"{bilgi['surum']}, {ozet}, {time.monotonic() - t:.1f} sn"))
             except Exception as e:
-                g["sonuc"].put(("kurulamadi", f"{type(e).__name__}: {e}"))
+                neden = f"{type(e).__name__}: {e}"
+                guncelle.ertele(bilgi["surum"], neden)   # aynı sürüm hemen yeniden denenmez (döngüye girmesin)
+                g["sonuc"].put(("kurulamadi", neden))
 
         threading.Thread(target=is_, name="guncelleme-kur", daemon=True).start()
 

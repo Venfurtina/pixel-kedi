@@ -242,6 +242,8 @@ def uygula(bilgi, hazir, kok=None):
         yavas = os.environ.get("PIXEL_KEDI_DENEME_YAVAS")        # (deneme: her dosyayı tarayan yavaş bir antivirüs)
         if yavas:
             time.sleep(float(yavas))
+        if os.environ.get("PIXEL_KEDI_DENEME_ENGEL"):            # (deneme: dosyaları değiştirtmeyen bir antivirüs)
+            raise GuncellemeHatasi("deneme: dosyalar yerine konamadı (PermissionError)")
         return _uygula(bilgi, hazir, kok)
     finally:
         kilit.birak()
@@ -299,7 +301,7 @@ def onayla(kok=None):
     deneme = kurtar.oku(c / kurtar.DENEME)
     if not isinstance(deneme, dict):
         return None
-    for ad in (kurtar.DENEME, kurtar.ISLEM):
+    for ad in (kurtar.DENEME, kurtar.ISLEM, ERTELE):
         try:
             (c / ad).unlink()
         except OSError:
@@ -307,6 +309,36 @@ def onayla(kok=None):
     shutil.rmtree(c / kurtar.YEDEK, ignore_errors=True)
     shutil.rmtree(c / HAZIR, ignore_errors=True)
     return deneme.get("yeni")
+
+
+ERTELE = "ertele.json"       # kurulamayan sürüm ve ne zaman denendiği
+ERTELEME = 3600.             # kurulamayan sürüm ilk seferde bu kadar saniye ertelenir; her başarısızlıkta iki katı...
+EN_COK_ERTELEME = 86400.     # ... en çok bir gün
+
+
+def ertele(surum, neden="", kok=None):
+    """Sürüm kurulamadı (dosyalar yerine konamadı): bir süre kendiliğinden yeniden denenmez, sorulmaz da.
+    Böylece kurulamayan bir güncelleme kediyi sürekli yeniden başlatmaz ve her açılışta yeniden sormaz.
+    Kullanıcı menüden kendisi isterse yine denenir."""
+    yol = Path(kok or KOK) / kurtar.CALISMA / ERTELE
+    onceki = kurtar.oku(yol)
+    sayi = onceki.get("sayi", 0) if isinstance(onceki, dict) and onceki.get("surum") == surum else 0
+    try:
+        kurtar.yaz(yol, dict(surum=surum, zaman=time.time(), sayi=int(sayi) + 1, neden=str(neden)[:300]))
+    except OSError:
+        pass
+
+
+def ertelendi(surum, kok=None):
+    """Bu sürüm yakın zamanda kurulamadığı için bekletiliyor mu?"""
+    kayit = kurtar.oku(Path(kok or KOK) / kurtar.CALISMA / ERTELE)
+    if not isinstance(kayit, dict) or kayit.get("surum") != surum:
+        return False
+    zaman, sayi = kayit.get("zaman"), kayit.get("sayi")
+    if not isinstance(zaman, (int, float)) or not isinstance(sayi, int) or sayi < 1:
+        return False
+    sure = min(EN_COK_ERTELEME, ERTELEME * 2 ** min(sayi - 1, 10))
+    return 0 <= time.time() - zaman < sure
 
 
 def basarisiz(kok=None):

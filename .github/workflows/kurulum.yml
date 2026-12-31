@@ -70,6 +70,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python kurulum/dene.py kurulum
 
+      - name: Pencere ustunde dene
+        if: ${{ !cancelled() }}
+        run: python kurulum/dene.py pencere
+
       - name: Guncellemeyi dene
         if: ${{ !cancelled() }}
         run: python kurulum/dene.py guncelleme
@@ -85,6 +89,10 @@ jobs:
       - name: Kurulum sirasinda yeniden acmayi dene
         if: ${{ !cancelled() }}
         run: python kurulum/dene.py telas
+
+      - name: Kurulamayan guncellemeyi dene
+        if: ${{ !cancelled() }}
+        run: python kurulum/dene.py engel
 
       - name: Kaldirmayi dene
         if: ${{ !cancelled() }}

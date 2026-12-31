@@ -356,6 +356,11 @@ bozulmaz: açılan kopya kurulumun bitmesini bekler.
   kendisi fark eder: sürümü başarısız sayar, bir kez yeniden başlar ve eski sürüme döner.
 - Antivirüs bir dosyayı o an tarıyorsa Windows o dosyaya dokundurmaz; her dosya işlemi birkaç saniye
   boyunca yeniden denenir.
+- Dosyalar yine de yerine konamazsa (antivirüs uygulamanın kendi dosyalarını değiştirmesini engelliyor
+  olabilir) hiçbir şey değişmez, kedi şimdiki sürümle geri gelir ve o sürüm ertelenir: bir saat boyunca
+  kendiliğinden yeniden denenmez, sorulmaz da (her başarısızlıkta süre iki katına çıkar, en çok bir
+  gün). Menüden **Yeni sürümü kur** denirse yine denenir. Neden, kayıt dosyasına yazılır.
+- "Kur" dendikten sonra güncelleme indirilemezse bilgi kutusu kapanır ve saatin yanında bir bildirim çıkar.
 - Yalnızca sürümün kendi dosyaları değişir. `.venv`, ayarlar, XP ve klasöre senin koyduğun dosyalar
   yerinde kalır. Uygulamanın kendi dosyalarında elle yaptığın değişiklikler güncellemede silinir.
 
@@ -487,7 +492,7 @@ sonunda bir geçiş ölçütü vardır; karşılanmadan sonraki adıma geçilmez
 
 ### Önce: hazırlık (çevrimiçinden önce)
 
-Yapılanlar (sürüm 0.14.6): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
+Yapılanlar (sürüm 0.14.7): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
 bölünmesi, ilerlemeyi dışa / içe aktarma, tanılama raporu, hızlı gizleme, **avatar düzenleyici**
 (her kullanıcının kendine özgü tek bir kedisi: ad, renk, yaş, göz, kuyruk, kulak; çevrimiçinde
 kedilerin karışmasını azaltır).
