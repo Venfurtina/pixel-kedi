@@ -320,6 +320,25 @@ def cift():
     kapat()
 
 
+def kilit_tutuluyor(yol):
+    """Güncelleme kilidini şu an bir süreç tutuyor mu (yani dosyalar şu an yerine konuyor mu)?"""
+    import msvcrt
+    try:
+        f = open(yol, "a+b")
+    except OSError:
+        return False
+    try:
+        f.seek(0)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+    except OSError:
+        f.close()
+        return True
+    f.seek(0)
+    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+    f.close()
+    return False
+
+
 def telas():
     """Telaşlı kullanıcı: güncelleme dosyaları yerine konurken (antivirüs taradığı için uzun süren kurulum taklidi)
     kedi iki kez daha açılır. Kurulum bozulmamalı, geri alınmamalı; sonunda yeni sürümle tek kedi kalmalı."""
@@ -331,12 +350,15 @@ def telas():
     c = KURULU / ".guncelleme"
     t = time.time()
     ac(KURULU, PIXEL_KEDI_DENEME_YAVAS="8")               # dosyalar yerine konmadan önce 8 sn bekler (kilidi tutarak)
-    while time.time() - t < 120 and not (c / "kilit").exists():
-        time.sleep(.1)
-    if not (c / "kilit").exists():
+    while time.time() - t < 120 and not ((c / "kilit").exists() and kilit_tutuluyor(c / "kilit")):
+        time.sleep(.15)
+    if not kilit_tutuluyor(c / "kilit"):
         kapat()
         kal("Telaşlı açılış", f"120 sn içinde kurulum başlamadı\n{hata_yazisi(KURULU)}")
     basladi = time.time() - t
+    if surum(KURULU) != "0.0.1":
+        kapat()
+        kal("Telaşlı açılış", "kilit tutulurken dosyalar çoktan değişmişti (deneme kurulumun içine denk gelmedi)")
     time.sleep(1.)
     ac(KURULU)                                            # "kedi kayboldu, yeniden açayım"
     time.sleep(2.)
@@ -360,6 +382,9 @@ def telas():
             or (KURULU / "benim_dosyam.txt").read_text("utf8") != "kullanıcının dosyası":
         kapat()
         kal("Telaşlı açılış", f"kurulum sırasında yeniden açılınca bozuldu: {durum}\n{kayit[-1500:]}")
+    if "güncelleme kuruldu" not in kayit:
+        kapat()
+        kal("Telaşlı açılış", f"kayıtta kurulumun izi yok:\n{kayit[-1500:]}")
     bildir("Telaşlı açılış", f"kurulum {basladi:.0f}. sn'de başladı; dosyalar yerine konurken kedi iki kez daha açıldı: kurulum "
                              f"bozulmadı, geri alınmadı; depodan ({dal}) 0.0.1 -> {surum(KURULU)}, {time.time() - t:.0f} sn sonunda tek kedi")
     kapat()
