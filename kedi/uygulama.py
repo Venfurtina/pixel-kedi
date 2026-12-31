@@ -18,7 +18,7 @@ from shiboken6 import isValid
 from PySide6.QtGui import QAction, QActionGroup, QCursor, QDesktopServices, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QMessageBox, QSystemTrayIcon
 
-from . import SURUM, acilis, ayarlar, dil, guncelle, kisayol, magaza, pencereler, tanilama, tekil
+from . import SURUM, acilis, ayarlar, dil, guncelle, gunluk, kisayol, kurtar, magaza, pencereler, tanilama, tekil
 from .beyin import CIMEN_ARASI, DUS_MAX, Kedi, KEN, UYKU, ZIPLA_MAX, tanistir
 from .dunya import (KENAR_PAYI, Dunya, Platform, gorunus, kenara_yasla, koltuk_gorunusu, platformlari_hesapla,
                     tam_ekran_mi, zemin_hesapla)
@@ -26,7 +26,7 @@ from .halka import HalkaMenu
 from .oyuncak import TURLER as OYUNCAKLAR, Olta, Oyuncak
 from .ses import Ses
 from .avatar import AvatarPenceresi
-from .guncelle_pencere import GuncellemePenceresi
+from .guncelle_pencere import GuncellemeDurumu, GuncellemePenceresi
 from .sprite import Sprite
 
 from .pencere import (PUF_FPS, PUF_KARE, AgacPenceresi, IsikPenceresi, KediPenceresi, KumPenceresi, NesnePenceresi,
@@ -34,6 +34,9 @@ from .pencere import (PUF_FPS, PUF_KARE, AgacPenceresi, IsikPenceresi, KediPence
 
 OLTA_OMRU = 60.
 DENEME_YANIT_MS = 4000       # denemede güncelleme penceresinin açık kaldığı süre
+HATA_SABRI = 8.              # ana döngü bu kadar saniye aralıksız hata verirse kedi kendini yeniden başlatır
+KURTARMA_ARASI = 600.        # ... ama en çok bu kadar saniyede bir (yeniden başlatma döngüsüne girmesin)
+SAGLAM_ADIM = 20             # yeni kurulan sürüm, ana döngü bu kadar adım sorunsuz atınca onaylanır
 # kedi ağacının rafları: (sol uç, sağ uç, yerden yükseklik) — direğe göre, sprite pikseli
 AGAC_RAFLARI = ((-31, 5, 47), (-6, 26, 91))
 # Üstüne çıkılabilen eşyalar: her raf (sol, sağ, yerden yükseklik), eşyanın x'ine göre
@@ -157,6 +160,15 @@ class Uygulama:
                         sonraki=time.monotonic() + 8.)
         self._kapanista = None                      # kapanış animasyonundan sonra çıkmak yerine yapılacak iş
         self._soru_acik = False                     # "yeni sürüm var" penceresi açık
+        self._soru = None                           # o pencere (açıkken)
+        self._durum_kutusu = None                   # "güncelleme indiriliyor / kuruluyor" bilgi kutusu
+        self._kuruluyor = False                     # kurulum başladı (dosyalar yerine konuyor, sonra yeniden başlanacak):
+                                                    # o andan sonra kapanma istekleri bekletilir, kedi adım atmaz
+        self._saglam_adim = 0                       # ana döngünün sorunsuz attığı adım sayısı
+        self._hata_ardarda = 0                      # ana döngünün art arda verdiği hata sayısı
+        self._hata_baslangic = 0.
+        self._onay_denemesi = 0
+        self._bitti = False                         # uygulama kapandı (bekleyen zamanlayıcılar artık iş yapmaz)
         self.tekil = None                           # tek kedi kilidi (main() verir): yerime yenisi açılırsa kapanırım
         self._yoklama = 0.                          # tek kedi yoklamasının ve deneme nabzının bir sonraki zamanı
         self._deneme = self._deneme_ayarlari()
@@ -166,7 +178,7 @@ class Uygulama:
         self.dunya_zamani = 0.
         self.timer = QTimer()
         self.timer.setTimerType(Qt.PreciseTimer)
-        self.timer.timeout.connect(self.adim)
+        self.timer.timeout.connect(self._zamanli_adim)
         qapp.screenRemoved.connect(self._ekran_kalkti)
         self.kw.guncelle()
         self.kw.show()
@@ -323,7 +335,61 @@ class Uygulama:
             w.boyutla()
 
     # ------------------------------------------------------------ ana döngü
+    def _zamanli_adim(self):
+        """Zamanlayıcının çağırdığı adım. Bir hata kediyi dondurmasın diye hatalar burada yakalanır ve kayda
+        yazılır; hata saniyelerce her adımda yineleniyorsa kedi kendini bir kez yeniden başlatır."""
+        gunluk.nabiz()
+        try:
+            self.adim()
+        except Exception:
+            self._adim_hatasi()
+        else:
+            self._hata_ardarda = 0
+
+    def _adim_hatasi(self):
+        simdi = time.monotonic()
+        self._hata_ardarda += 1
+        n = self._hata_ardarda
+        if n == 1:
+            self._hata_baslangic = simdi
+        if n <= 3 or n % 500 == 0:
+            gunluk.hata(f"ana döngüde hata (art arda {n}.):")
+        if n == 30:                                      # bir saniyedir düzelmedi: ekranı ve dünyayı baştan kur
+            try:
+                self._ekran_kalkti(None)
+            except Exception:
+                gunluk.hata("ekran yeniden kurulamadı:")
+        if simdi - self._hata_baslangic >= HATA_SABRI and n >= 30 and not self._cikiyor:
+            self._kendini_kurtar()
+
+    def _kendini_kurtar(self):
+        """Ana döngü saniyelerdir her adımda hata veriyor: kedi donmuş görünür. Yeni kurulmuş bir sürümse denemesi
+        başarısız sayılır (bir sonraki açılışta eski sürüme dönülür) ve uygulama bir kez yeniden başlatılır."""
+        self._hata_baslangic = time.monotonic() + 3600.          # (bu işlev bir kez çalışır)
+        try:
+            if guncelle.basarisiz():
+                gunluk.yaz("yeni kurulan sürüm düzgün çalışmıyor: bir sonraki açılışta eski sürüme dönülecek")
+        except Exception:
+            gunluk.hata("deneme başarısız diye işaretlenemedi:")
+        try:
+            onceki = float(os.environ.get("PIXEL_KEDI_KURTARMA", "0"))
+        except ValueError:
+            onceki = 0.
+        if time.time() - onceki < KURTARMA_ARASI:
+            gunluk.yaz("kedi yakın zamanda zaten yeniden başlatıldı; bu kez başlatılmıyor")
+            return
+        gunluk.yaz("kedi kendini yeniden başlatıyor")
+        os.environ["PIXEL_KEDI_KURTARMA"] = str(time.time())
+        try:
+            self.yeniden_baslat()
+        except Exception:
+            gunluk.hata("yeniden başlatılamadı:")
+
     def adim(self):
+        self._adim()
+        self._saglam_adim += 1
+
+    def _adim(self):
         simdi = time.perf_counter()
         dt, self.son = simdi - self.son, simdi
         if simdi >= self._yoklama:                   # yarım saniyede bir: yerime yeni bir kedi mi açıldı?
@@ -333,6 +399,8 @@ class Uygulama:
             if not isValid(self.ekran):              # ekran nesnesi geçersiz kalmış: kedi donmasın, ana ekrana geçer
                 self._ekran_kalkti(None)
         self._guncelleme_adim()
+        if self._kuruluyor:                          # dosyalar yerine konuyor: yalnızca sonucu bekler
+            return
         if self.halka.isVisible():                   # menü açıkken kedi olduğu yerde bekler
             return
         k = self.kedi
@@ -882,6 +950,8 @@ class Uygulama:
 
     def cik(self):
         """Kedi top olup puf diye kaybolur, sonra uygulama kapanır."""
+        if self._kuruluyor:                          # dosyalar yerine konurken çıkılmaz (yarım kalmasın)
+            return
         self._sevme_kaydet()
         ayarlar.kaydet(self.ayar)
         if self._cikiyor or self._gizli:             # ikinci kez istenirse ya da kedi zaten ortada yoksa hemen
@@ -897,7 +967,8 @@ class Uygulama:
     def _yokla(self, simdi):
         """Yerime yeni bir kedi açıldıysa hemen kapanır (True döner). Derleme makinesindeki denemeler için
         nabız dosyasını yazar ve istenirse takılmayı taklit eder."""
-        if self.tekil is not None and self.tekil.kapanmali():
+        if self.tekil is not None and self.tekil.kapanmali() and not self._kuruluyor:
+            gunluk.yaz("yerime yeni bir kedi açıldı: kapanıyorum")
             self._sevme_kaydet()
             ayarlar.kaydet(self.ayar)
             self._bitir()
@@ -946,8 +1017,17 @@ class Uygulama:
         # açılan pencere kapanana kadar zamanlayıcı bir daha çalışmaz (kedi donar). Bir sonraki olay turuna bırakılır.
         T = dil.t
         elle, g["elle"] = g["elle"], False
+        if tur in ("kuruldu", "kurulamadi"):             # dosyalar yerine kondu (ya da konamadı, geri alındı)
+            if tur == "kurulamadi":                      # hiçbir şey değişmedi: eski sürümle yeniden açılır
+                g["durum"] = f"kurulamadı: {veri}"
+                os.environ["PIXEL_KEDI_KURULAMADI"] = "1"
+            gunluk.yaz(f"güncelleme {'kuruldu' if tur == 'kuruldu' else 'KURULAMADI'}: {veri}; yeniden başlatılıyor")
+            self.yeniden_baslat()
+            return
         if tur == "hata":
             g["durum"] = f"hata: {veri}"
+            gunluk.yaz("güncelleme hatası:", veri)
+            self._durum_gizle()
             if elle:
                 QTimer.singleShot(0, lambda: self._mesaj(f"{T('guncelleme_hata')}\n{veri}"))
         elif tur == "bilgi" and veri is None:
@@ -956,6 +1036,7 @@ class Uygulama:
                 QTimer.singleShot(0, lambda: self._mesaj(T("guncel").format(SURUM)))
         elif tur == "bilgi":
             g["bilgi"], g["durum"] = veri, f"yeni sürüm var: {veri['surum']}"
+            gunluk.yaz(f"yeni sürüm var: {veri['surum']} (kip: {self.ayar['guncelleme']}, elle: {elle})")
             if guncelle.KURULABILIR and self.ayar["guncelleme"] == "otomatik" and not elle:
                 self._guncelleme_indir()
             elif elle or not g["soruldu"]:
@@ -965,6 +1046,8 @@ class Uygulama:
             self._guncelleme_kur(*veri)
         elif tur == "kurulum_gerekli":                   # bu sürüm ancak yeni kurulum programıyla kurulur
             g["durum"] = f"yeniden kurulum gerekiyor: {g['bilgi']['surum']}"
+            gunluk.yaz(g["durum"])
+            self._durum_gizle()
             if elle or not g["kurulum_soruldu"]:
                 g["kurulum_soruldu"] = True
                 QTimer.singleShot(0, lambda: self.guncelleme_sor(yeniden_kurulum=True))
@@ -993,9 +1076,11 @@ class Uygulama:
 
     def guncelleme_sor(self, yeniden_kurulum=False):
         """Bulunan yeni sürüm için kur / sonra diye sorar. Tam ekran bir şey açıkken ya da kedi gizliyken bekler.
-        yeniden_kurulum: sürüm kendiliğinden kurulamıyor; yalnızca kurulum programının sayfası açılır."""
+        yeniden_kurulum: sürüm kendiliğinden kurulamıyor; yalnızca kurulum programının sayfası açılır.
+        Pencere kipsizdir: açıkken kedi yaşamaya ve tıklamalara yanıt vermeye devam eder; yanıt gelince
+        `_guncelleme_yanit` çalışır. (İç içe olay döngüsü açılmaz.)"""
         g = self.gun
-        if g["bilgi"] is None or self._cikiyor or self._soru_acik:
+        if g["bilgi"] is None or self._cikiyor or self._soru_acik or self._kuruluyor:
             return
         if self._gizli or getattr(self, "_avatar_acik", False):
             g["soruldu"] = False                         # uygun bir anda yeniden bakılır ve sorulur
@@ -1003,23 +1088,47 @@ class Uygulama:
             return
         g["soruldu"] = True
         d = GuncellemePenceresi(g["bilgi"], self.sprite, yeniden_kurulum=yeniden_kurulum)
+        d.setModal(False)
+        d.setAttribute(Qt.WA_ShowWithoutActivating)      # yazı yazan birinin elinin altına girip Enter'ı kapmasın
+        d.finished.connect(lambda sonuc, d=d: self._guncelleme_yanit(d, bool(sonuc)))
         if self._deneme["yanit"]:                        # (deneme: pencere birkaç saniye açık kalır, sonra yanıtlanır)
             QTimer.singleShot(DENEME_YANIT_MS, d.accept if self._deneme["yanit"] == "kur" else d.reject)
-        self._soru_acik = True
-        try:
-            tamam = bool(d.exec())
-        finally:
-            self._soru_acik = False
+        self._soru, self._soru_acik = d, True
+        gunluk.yaz(f"soruldu: {g['bilgi']['surum']} kurulsun mu?")
+        d.show()
+
+    def _guncelleme_yanit(self, d, tamam):
+        """Soru penceresi kapandı: Kur (tamam) ya da Sonra."""
+        if d is not self._soru:
+            return
+        self._soru, self._soru_acik = None, False
+        kurulabilir, hep = d.kurulabilir, d.hep
+        d.deleteLater()
+        gunluk.yaz("yanıt:", "kur" if tamam else "sonra")
         if not tamam or self._cikiyor:
             return
-        if not d.kurulabilir:                            # derlenmiş .exe ya da yeniden kurulum: indirme sayfası açılır
+        if not kurulabilir:                              # derlenmiş .exe ya da yeniden kurulum: indirme sayfası açılır
             QDesktopServices.openUrl(QUrl(guncelle.INDIRME_URL))
             return
-        if d.hep:
+        if hep:
             self.ayarla("guncelleme", "otomatik")
-        self._guncelleme_indir()
+        self._guncelleme_indir(goster=True)
 
-    def _guncelleme_indir(self):
+    def _durum_goster(self, anahtar):
+        """Ekranın köşesinde küçük bir bilgi kutusu: "güncelleme indiriliyor / kuruluyor"."""
+        try:
+            if self._durum_kutusu is None:
+                self._durum_kutusu = GuncellemeDurumu(self.sprite)
+            self._durum_kutusu.goster(dil.t(anahtar))
+        except Exception:                                # (bilgi kutusu güncellemeyi engellemesin)
+            gunluk.hata("bilgi kutusu gösterilemedi:")
+
+    def _durum_gizle(self):
+        if self._durum_kutusu is not None:
+            self._durum_kutusu.hide()
+
+    def _guncelleme_indir(self, goster=False):
+        """Yeni sürümü arka planda indirir ve doğrular. goster: kullanıcı "Kur" dedi; ne olduğu ekranda yazar."""
         g = self.gun
 
         def is_():
@@ -1028,38 +1137,67 @@ class Uygulama:
             except guncelle.YenidenKurulumGerekli:
                 g["sonuc"].put(("kurulum_gerekli", None))
             except Exception as e:
-                g["sonuc"].put(("hata", str(e)))
+                g["sonuc"].put(("hata", f"{type(e).__name__}: {e}"))
 
         if self._guncelleme_is(is_):
             g["durum"] = f"indiriliyor: {g['bilgi']['surum']}"
+            gunluk.yaz(g["durum"])
+            if goster:
+                self._durum_goster("guncelleme_indiriliyor")
 
     def _guncelleme_kur(self, bilgi, hazir):
         """İndirilip doğrulanmış sürümü kurar: kediler puf diye gider, dosyalar değişir, uygulama yeniden açılır."""
-        def kur():
-            try:
-                guncelle.uygula(bilgi, hazir)
-            except Exception as e:                       # hiçbir şey değişmedi (geri alındı): eski sürümle yeniden açılır
-                self.gun["durum"] = f"kurulamadı: {e}"
-                os.environ["PIXEL_KEDI_KURULAMADI"] = "1"
-            self.yeniden_baslat()
-
-        if self._cikiyor:
+        if self._cikiyor or self._kuruluyor:
             return
         self.gun["durum"] = f"kuruluyor: {bilgi['surum']}"
-        self._kapanista = kur
+        gunluk.yaz("indirildi ve doğrulandı;", self.gun["durum"])
+        self._durum_goster("guncelleme_kuruluyor")
+        self._kapanista = lambda: self._guncelleme_uygula(bilgi, hazir)
         self.cik()
 
+    def _guncelleme_uygula(self, bilgi, hazir):
+        """Kediler gitti: dosyalar ayrı bir iş parçacığında yerine konur (antivirüs her dosyayı tararken bu
+        saniyeler sürebilir; arayüz o sırada kilitlenmez). Sonuç kuyruktan okunur, sonra yeniden başlatılır."""
+        self._kuruluyor = True
+        self._sevme_kaydet()
+        ayarlar.kaydet(self.ayar)
+        for w in self._pencereler() + (self.halka,):     # ekranda donmuş bir şey kalmasın
+            w.hide()
+        self.timer.setInterval(100)
+        g = self.gun
+
+        def is_():
+            t = time.monotonic()
+            try:
+                ozet = guncelle.uygula(bilgi, hazir)
+                g["sonuc"].put(("kuruldu", f"{bilgi['surum']}, {ozet}, {time.monotonic() - t:.1f} sn"))
+            except Exception as e:
+                g["sonuc"].put(("kurulamadi", f"{type(e).__name__}: {e}"))
+
+        threading.Thread(target=is_, name="guncelleme-kur", daemon=True).start()
+
     def _guncelleme_onayla(self):
-        """Açılıştan birkaç saniye sonra: yeni kurulan sürüm sorunsuz çalışıyor demektir; kurulum onaylanır."""
+        """Açılıştan birkaç saniye sonra: yeni kurulan sürüm sorunsuz çalışıyor demektir; kurulum onaylanır.
+        "Sorunsuz": ana döngü hatasız adım atıyor. Atmıyorsa onay bekletilir; hiç atamazsa sürüm onaylanmaz ve
+        bir sonraki açılışta eski sürüme dönülür."""
         T = dil.t
+        if self._bitti:
+            return
+        if self._saglam_adim < SAGLAM_ADIM and not self._cikiyor:
+            self._onay_denemesi += 1
+            if self._onay_denemesi <= 120:
+                QTimer.singleShot(1000, self._guncelleme_onayla)
+            return
         degisen = guncelle.degisenler()
         yeni = guncelle.onayla()
         if yeni:
+            gunluk.yaz(f"yeni sürüm onaylandı: {yeni}")
             self.tepsi.showMessage("Pixel Kedi", T("guncelleme_tamam").format(yeni), self.tepsi.icon(), 6000)
             if "assets/kedi.ico" in degisen:             # simge değişti: kısayollar yeni resmi göstersin
                 acilis.simgeleri_yenile()
         geri = os.environ.pop("PIXEL_KEDI_GERI_ALINDI", None)
         if geri:
+            gunluk.yaz(f"{geri} açılamamıştı: önceki sürüme dönüldü")
             self.tepsi.showMessage("Pixel Kedi", T("guncelleme_geri").format(geri), self.tepsi.icon(), 10000)
         if os.environ.pop("PIXEL_KEDI_KURULAMADI", None):
             self.tepsi.showMessage("Pixel Kedi", T("guncelleme_kurulamadi"), self.tepsi.icon(), 10000)
@@ -1113,7 +1251,9 @@ class Uygulama:
     def yeniden_baslat(self):
         """Uygulamayı kapatıp yeniden açar (içe aktarılan ilerleme böylece baştan yüklenir)."""
         program, arg = acilis.parcalar()
-        QProcess.startDetached(program, arg + [x for x in sys.argv[1:] if x.startswith("--")])
+        arg = arg + [x for x in sys.argv[1:] if x.startswith("--")]
+        tamam = QProcess.startDetached(program, arg)
+        gunluk.yaz(f"yeniden başlatılıyor: {os.path.basename(program)} ({'başlatıldı' if tamam else 'BAŞLATILAMADI'})")
         self._bitir()
 
     def tanilama_raporu(self):
@@ -1129,11 +1269,15 @@ class Uygulama:
         self._mesaj(f"{dil.t('tanilama_tamam')}\n{dosya}")
 
     def _bitir(self):
+        self._bitti = True
         self.kisayol.kapat()
         self.timer.stop()
         self.tepsi.hide()
         for w in self._pencereler() + (self.halka,):
             w.hide()
+        if self._soru is not None:
+            self._soru.hide()
+        self._durum_gizle()
         self.qapp.quit()
 
     # ------------------------------------------------------------ menü
@@ -1242,13 +1386,11 @@ class Uygulama:
 
 
 def main():
-    if sys.stderr is None and "--kapat" not in sys.argv:       # pythonw ile konsolsuz açıldıysa hataları dosyaya yaz
-        try:
-            gunluk = ayarlar._dosya().with_name("kedi.log")
-            gunluk.parent.mkdir(parents=True, exist_ok=True)
-            sys.stderr = sys.stdout = open(gunluk, "w", encoding="utf8", buffering=1)
-        except OSError:
-            pass
+    kapat = "--kapat" in sys.argv
+    if not kapat:                              # kayıt: sürüm, güncelleme adımları, hatalar, takılma (kedi/gunluk.py)
+        gunluk.baslat(ayarlar.klasor())
+        gunluk.yaz(f"Pixel Kedi {SURUM} açılıyor · {guncelle.kurulum_bicimi()} · {sys.platform} · "
+                   f"Python {sys.version.split()[0]} · {os.path.basename(sys.executable)} · süreç {os.getpid()}")
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     if "--deneme" in sys.argv:             # deneme modu: mağazadaki her şey bu oturumda açık
         magaza.DENEME = True
@@ -1260,11 +1402,20 @@ def main():
             except ValueError:
                 pass
     kilit = tekil.Tekil(ayarlar.klasor())      # tek kedi: açık bir kedi varsa onun yerini alır
+    mesgul = lambda: kurtar.mesgul(guncelle.KOK)             # (açık kedi şu an güncelleme kuruyorsa ona dokunulmaz)
     try:
-        kilit.al()
+        sonuc = kilit.al(mesgul)
+        bitis = time.monotonic() + 150.
+        while kapat and sonuc == "bekledi" and time.monotonic() < bitis:     # kurulum programı: kurulum bitsin, sonra kapat
+            time.sleep(2.)
+            sonuc = kilit.al(mesgul)
     except Exception:                          # (kilit kurulamazsa kedi yine de açılır)
-        kilit = None
-    if "--kapat" in sys.argv:                  # kurulum programı içindir: açık kediyi kapatır, yenisini açmadan çıkar
+        kilit, sonuc = None, "alamadi"
+    if kapat:                                  # kurulum programı içindir: açık kediyi kapatır, yenisini açmadan çıkar
+        return
+    gunluk.yaz("tek kedi:", sonuc)
+    if sonuc == "bekledi":                     # açık kedi güncelleme kuruyor; bitince kendisi yeniden açılacak
+        gunluk.yaz("açık kedi güncelleme kuruyor: bu kopya çekiliyor")
         return
     qapp = QApplication(sys.argv)
     qapp.setApplicationName("Pixel Kedi")

@@ -17,7 +17,7 @@ sys.path.insert(0, {kok!r})
 from kedi import tekil
 tekil.SABIR = {sabir}
 k = tekil.Tekil({klasor!r})
-print("sonuc", k.al(), flush=True)
+print("sonuc", k.al({mesgul}), flush=True)
 t0 = time.time()
 while time.time() - t0 < 30:
     if {uslu} and k.kapanmali():
@@ -27,10 +27,11 @@ while time.time() - t0 < 30:
 '''
 
 
-def kedi_ac(tmp_path, ad, uslu=True, sabir=1.0):
-    """Tek kedi kilidini alan küçük bir süreç. uslu: kapanması istenince kapanır (takılmış kedi kapanmaz)."""
+def kedi_ac(tmp_path, ad, uslu=True, sabir=1.0, mesgul=""):
+    """Tek kedi kilidini alan küçük bir süreç. uslu: kapanması istenince kapanır (takılmış kedi kapanmaz).
+    mesgul: al() işlevine verilecek "açık kedi güncelleme kuruyor mu" sorusu (Python ifadesi)."""
     betik = tmp_path / f"pixel_kedi_{ad}.py"            # (adı pixel_kedi ile başlar: sürecin bir kedi olduğu böyle anlaşılır)
-    betik.write_text(BETIK.format(kok=str(KOK), klasor=str(tmp_path / "ayar"), uslu=uslu, sabir=sabir), "utf8")
+    betik.write_text(BETIK.format(kok=str(KOK), klasor=str(tmp_path / "ayar"), uslu=uslu, sabir=sabir, mesgul=mesgul), "utf8")
     p = subprocess.Popen([sys.executable, str(betik)], stdout=subprocess.PIPE, text=True)
     return p, p.stdout.readline().strip()
 
@@ -62,6 +63,49 @@ def test_takilmis_kedi_sonlandirilir(tmp_path):
     assert sonuc_b == "sonuc devraldi" and .5 < time.time() - t < 6.
     assert a.wait(timeout=5) == -signal.SIGKILL and b.poll() is None           # yanıt vermedi: sonlandırıldı
     b.kill()
+
+
+def test_ayni_anda_acilan_kopyalardan_biri_kalir(tmp_path):
+    """Açık bir kedi varken birkaç kopya aynı anda açılırsa (güncellemeden sonra olur: kedi kendini yeniden başlatır,
+    kullanıcı da o sırada simgeye tıklamıştır) sonunda yalnızca bir kedi kalır."""
+    for tur in range(3):
+        klasor = tmp_path / f"tur{tur}"
+        klasor.mkdir()
+        a, sonuc_a = kedi_ac(klasor, "a")
+        assert sonuc_a == "sonuc ilk"
+        betikler = []
+        for ad in "bcd":                                 # üçü birden
+            betik = klasor / f"pixel_kedi_{ad}.py"
+            betik.write_text(BETIK.format(kok=str(KOK), klasor=str(klasor / "ayar"), uslu=True, sabir=1.0, mesgul=""), "utf8")
+            betikler.append(betik)
+        yeniler = [subprocess.Popen([sys.executable, str(b)], stdout=subprocess.PIPE, text=True) for b in betikler]
+        sonuclar = [p.stdout.readline().strip() for p in yeniler]
+        assert all(x in ("sonuc devraldi", "sonuc ilk") for x in sonuclar), sonuclar
+        bitis = time.time() + 12.
+        while time.time() < bitis and sum(p.poll() is None for p in [a] + yeniler) > 1:
+            time.sleep(.1)
+        time.sleep(.6)
+        acik = [p for p in [a] + yeniler if p.poll() is None]
+        assert len(acik) == 1 and a.poll() == 0, (tur, sonuclar, [p.poll() for p in [a] + yeniler])
+        assert tekil._pid_oku(klasor / "ayar" / tekil.PID_DOSYASI) == acik[0].pid
+        acik[0].kill()
+        acik[0].wait()
+
+
+def test_guncelleme_kuran_kediye_dokunulmaz(tmp_path):
+    """Açık kedi kapanma isteğine yanıt vermiyor ama takılmış değil, güncelleme kuruyor: sonlandırılmaz.
+    Yeni açılan kopya çekilir (kurulum bitince açık kedi kendisi yeniden açılacaktır)."""
+    a, sonuc_a = kedi_ac(tmp_path, "a", uslu=False)
+    assert sonuc_a == "sonuc ilk"
+    b, sonuc_b = kedi_ac(tmp_path, "b", sabir=.5, mesgul="lambda: True")
+    assert sonuc_b == "sonuc bekledi"
+    time.sleep(.5)
+    assert a.poll() is None                              # kuran kedi yaşıyor
+    assert tekil._pid_oku(tmp_path / "ayar" / tekil.PID_DOSYASI) == a.pid       # kayıt da onun
+    b.kill()
+    c, sonuc_c = kedi_ac(tmp_path, "c", sabir=.5, mesgul="lambda: False")      # kurmuyorsa gerçekten takılmıştır
+    assert sonuc_c == "sonuc devraldi" and a.wait(timeout=5) != 0
+    c.kill()
 
 
 def test_baska_surece_dokunulmaz(tmp_path):

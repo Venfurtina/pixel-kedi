@@ -2,11 +2,12 @@
 
 Kur / Sonra diye sorar; "Bundan sonra sormadan kur" işaretlenirse kip "kendiliğinden" olur.
 Derlenmiş Pixelcat.exe kendini güncelleyemez: orada pencere yalnızca yeni sürümün sayfasını açmayı önerir."""
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QColor, QGuiApplication, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from . import SURUM, dil, guncelle
-from .piksel import SOLUK, PikselDugme, PikselOnay, PikselPencere, etiket
+from .piksel import KONTUR, PX, SOLUK, ZEMIN, PikselDugme, PikselOnay, PikselPencere, etiket
 
 EN = 380
 
@@ -58,3 +59,52 @@ class GuncellemePenceresi(PikselPencere):
             self.accept()
         else:
             super().keyPressEvent(e)
+
+
+class GuncellemeDurumu(QWidget):
+    """Güncelleme sürerken ekranın sağ alt köşesinde duran küçük bilgi kutusu: "Güncelleme indiriliyor…".
+    Tıklanmaz, odağı almaz, kendiliğinden kapanmaz (uygulama yeniden başlarken gider). Kullanıcı "Kur"a
+    bastıktan sonra bir şeyin olduğunu görsün ve kediyi takıldı sanıp yeniden açmasın diye vardır."""
+
+    def __init__(self, sprite):
+        super().__init__()
+        self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        duzen = QHBoxLayout(self)
+        duzen.setContentsMargins(2 * PX + 12, 2 * PX + 8, 2 * PX + 14, 2 * PX + 8)
+        duzen.setSpacing(10)
+        self.simge = QLabel()
+        pm, _, _ = sprite.kafa_ikonu(sprite.avatar, 1)
+        self.simge.setPixmap(pm)
+        duzen.addWidget(self.simge)
+        self.yazi = etiket("")
+        duzen.addWidget(self.yazi)
+        self._metin, self._nokta = "", 0
+        self._zaman = QTimer(self)
+        self._zaman.timeout.connect(self._ilerle)
+
+    def goster(self, metin):
+        self._metin, self._nokta = metin, 0
+        self.yazi.setText(metin + "   ")
+        self.adjustSize()
+        alan = QGuiApplication.primaryScreen().availableGeometry()
+        self.move(alan.right() - self.width() - 16, alan.bottom() - self.height() - 16)
+        self.show()
+        self.raise_()
+        self._zaman.start(400)
+
+    def _ilerle(self):
+        self._nokta = (self._nokta + 1) % 4
+        self.yazi.setText(self._metin + "." * self._nokta + " " * (3 - self._nokta))
+
+    def hideEvent(self, e):
+        self._zaman.stop()
+        super().hideEvent(e)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.fillRect(self.rect(), KONTUR)
+        p.fillRect(self.rect().adjusted(PX, PX, -PX, -PX), QColor("#4d556d"))
+        p.fillRect(self.rect().adjusted(2 * PX, 2 * PX, -2 * PX, -2 * PX), ZEMIN)
+        p.end()

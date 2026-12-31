@@ -37,6 +37,8 @@ _METIN = {
     "guncelleme_sonra": ("Sonra",            "Later",               "Später"),
     "guncelleme_hep": ("Bundan sonra sormadan kur", "From now on install without asking", "Künftig ohne Nachfrage installieren"),
     "guncelleme_tamam": ("Güncellendi: {}",  "Updated to {}",       "Aktualisiert auf {}"),
+    "guncelleme_indiriliyor": ("Güncelleme indiriliyor", "Downloading update", "Update wird geladen"),
+    "guncelleme_kuruluyor": ("Güncelleme kuruluyor", "Installing update", "Update wird installiert"),
     "guncelleme_yeni_kur": ("Yeni sürümü kur ({})", "Install new version ({})", "Neue Version installieren ({})"),
     "guncel":        ("Pixel Kedi güncel ({}).", "Pixel Kedi is up to date ({}).", "Pixel Kedi ist aktuell ({})."),
     "guncelleme_hata": ("Güncelleme denetlenemedi.", "Could not check for updates.", "Update-Prüfung fehlgeschlagen."),

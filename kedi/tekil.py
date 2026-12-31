@@ -60,13 +60,23 @@ class _Windows:
         """Kilidi `sure` saniye içinde alabildi mi? (Sahibi öldüyse de alınmış sayılır.)"""
         return bool(self.kilit) and self.k.WaitForSingleObject(self.kilit, int(sure * 1000)) in (0x0, 0x80)
 
-    def al(self):
-        """Tek kedi olmayı dener. "ilk": başka kedi yoktu; "devraldi": eskisinin yerini aldı; "alamadi"."""
+    def al(self, mesgul=None):
+        """Tek kedi olmayı dener. "ilk": başka kedi yoktu; "devraldi": eskisinin yerini aldı; "alamadi".
+        "bekledi": eski kedi şu an güncelleme kuruyor (mesgul() doğru); ona dokunulmaz, kilit de alınmaz:
+        kurulum bitince kendisi yeniden açılacaktır, bu kopya çekilmelidir."""
         sonuc = "ilk"
         if not self._kilidi_al(0):
             sonuc = "devraldi"
-            self.k.SetEvent(self.olay)                   # eskisinden kapanmasını iste
-            if not self._kilidi_al(SABIR):
+            # Eskisinden kapanmasını iste. İstek yinelenir: aynı anda birkaç kopya açıldıysa kilidi yeni alan kopya
+            # olayı sıfırlar ve o an yapılmış bir istek kaybolabilir.
+            bitis, alindi = time.monotonic() + SABIR, False
+            while not alindi and time.monotonic() < bitis:
+                self.k.SetEvent(self.olay)
+                alindi = self._kilidi_al(.5)
+            if not alindi:
+                if mesgul is not None and mesgul():      # yanıt vermiyor değil, güncelleme kuruyor: sonlandırılmaz
+                    self.k.ResetEvent(self.olay)
+                    return "bekledi"
                 self._sonlandir()                        # yanıt vermiyor: sonlandır
                 if not self._kilidi_al(3.):
                     sonuc = "alamadi"
@@ -123,28 +133,45 @@ class _Dosya:
             return False
         return b"pixel_kedi" in komut or b"-m kedi" in komut
 
-    def al(self):
+    def _sahip(self):
+        """Kilidi tutan kedinin süreç numarası (kayıtlı numara gerçekten bir Pixel Kedi'ye aitse)."""
+        pid = _pid_oku(self.pid_dosyasi)
+        return pid if pid and pid != os.getpid() and self._bizim(pid) else None
+
+    def al(self, mesgul=None):
         import signal
         self.klasor.mkdir(parents=True, exist_ok=True)
         self._dosya = open(self.klasor / "calisan.kilit", "a+")
         sonuc = "ilk"
         if not self._kilidi_al(0):
-            sonuc = "devraldi"
-            pid = _pid_oku(self.pid_dosyasi)
-            bizim = bool(pid) and pid != os.getpid() and self._bizim(pid)
-            if bizim:
-                try:
-                    os.kill(pid, signal.SIGTERM)         # kapanmasını iste
-                except OSError:
-                    pass
-            if not self._kilidi_al(SABIR):
-                if bizim:
+            sonuc, alindi = "devraldi", False
+            for _ in range(3):                           # (kilidi tutan değişebilir: aynı anda birkaç kopya açıldıysa)
+                pid = self._sahip()
+                if pid is not None:
                     try:
-                        os.kill(pid, signal.SIGKILL)     # yanıt vermiyor: sonlandır
+                        os.kill(pid, signal.SIGTERM)     # kapanmasını iste
                     except OSError:
                         pass
-                if not self._kilidi_al(3.):
-                    sonuc = "alamadi"
+                alindi = self._kilidi_al(SABIR)
+                if alindi:
+                    break
+                if mesgul is not None and mesgul():      # yanıt vermiyor değil, güncelleme kuruyor: sonlandırılmaz
+                    self._dosya.close()
+                    self._dosya = None
+                    return "bekledi"
+                yeni = self._sahip()
+                if yeni is not None and yeni != pid:     # bu arada kilidi başka bir kopya almış: ondan da istenir
+                    continue
+                if yeni is not None:
+                    try:
+                        os.kill(yeni, signal.SIGKILL)    # yanıt vermiyor: sonlandır
+                    except OSError:
+                        pass
+                alindi = self._kilidi_al(3.)
+                if alindi:
+                    break
+            if not alindi:
+                sonuc = "alamadi"
         _pid_yaz(self.pid_dosyasi)
         signal.signal(signal.SIGTERM, lambda *_: setattr(self, "_kapan", True))
         return sonuc

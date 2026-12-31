@@ -215,24 +215,39 @@ def indir_ve_hazirla(kok=None, simdiki=None, indiren=None, kur=None):
     return bilgi, hazir
 
 
+KILIT_SABRI = 20.        # başka bir kopya kuruyorsa güncelleme kilidi en çok bu kadar beklenir (saniye)
+
+
 def _yerlestir(kaynak, hedef):
+    """Dosyayı yerine koyar. Antivirüs o an dosyayı tarıyorsa Windows izin vermez: kısa aralarla yeniden dener."""
     hedef.parent.mkdir(parents=True, exist_ok=True)
     gecici = hedef.with_name(hedef.name + ".yeni")
-    shutil.copyfile(kaynak, gecici)
-    for deneme in range(5):                              # (dosya o an açıksa Windows izin vermez: kısa aralarla yeniden dener)
-        try:
-            os.replace(gecici, hedef)
-            return
-        except PermissionError:
-            if deneme == 4:
-                gecici.unlink(missing_ok=True)
-                raise
-            time.sleep(.3)
+    kurtar.yeniden(shutil.copyfile, kaynak, gecici)
+    try:
+        kurtar.yeniden(os.replace, gecici, hedef)
+    except OSError:
+        gecici.unlink(missing_ok=True)
+        raise
 
 
 def uygula(bilgi, hazir, kok=None):
-    """Hazırlanmış dosyaları yerine koyar. Önce yedek alır; bir şey ters giderse her şeyi geri alır."""
+    """Hazırlanmış dosyaları yerine koyar. Önce yedek alır; bir şey ters giderse her şeyi geri alır.
+    Bu sırada güncelleme kilidini tutar: o an açılan ikinci bir kopya, kurulum bitene kadar bekler.
+    Arayüzü kilitlememek için ayrı bir iş parçacığında çağrılabilir (yalnızca dosyalarla çalışır)."""
     kok, hazir = Path(kok or KOK), Path(hazir)
+    kilit = kurtar.Kilit(kok)
+    if not kilit.al(KILIT_SABRI):
+        raise GuncellemeHatasi("başka bir kopya güncelleme kuruyor")
+    try:
+        yavas = os.environ.get("PIXEL_KEDI_DENEME_YAVAS")        # (deneme: her dosyayı tarayan yavaş bir antivirüs)
+        if yavas:
+            time.sleep(float(yavas))
+        return _uygula(bilgi, hazir, kok)
+    finally:
+        kilit.birak()
+
+
+def _uygula(bilgi, hazir, kok):
     eski = kurtar.oku(kok / BILGI)
     eski = eski if isinstance(eski, dict) and isinstance(eski.get("dosyalar"), dict) else {}
     degisen, eklenen = [], []
@@ -252,7 +267,7 @@ def uygula(bilgi, hazir, kok=None):
     try:
         for yol in yedeklenen:
             (yedek / yol).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(kok / yol, yedek / yol)
+            kurtar.yeniden(shutil.copyfile, kok / yol, yedek / yol)
         kurtar.yaz(c / kurtar.ISLEM, dict(onceki=eski.get("surum") or SURUM, yeni=bilgi["surum"], yedek=yedeklenen,
                                          eklenen=eklenen + ([] if (kok / BILGI).is_file() else [BILGI])))
     except OSError as e:
@@ -262,7 +277,7 @@ def uygula(bilgi, hazir, kok=None):
         for yol in degisen + eklenen:
             _yerlestir(hazir / yol, kok / yol)
         for yol in silinecek:
-            (kok / yol).unlink()
+            kurtar.yeniden((kok / yol).unlink)
         _yerlestir(hazir / BILGI, kok / BILGI)
         kurtar.yaz(c / kurtar.DENEME, dict(yeni=bilgi["surum"], deneme=0))
     except Exception as e:
@@ -292,6 +307,11 @@ def onayla(kok=None):
     shutil.rmtree(c / kurtar.YEDEK, ignore_errors=True)
     shutil.rmtree(c / HAZIR, ignore_errors=True)
     return deneme.get("yeni")
+
+
+def basarisiz(kok=None):
+    """Yeni kurulan sürüm düzgün çalışmıyor: bir sonraki açılışta geri alınsın. Bekleyen deneme vardıysa True."""
+    return kurtar.basarisiz(Path(kok or KOK))
 
 
 def geri_alinan(kok=None):
