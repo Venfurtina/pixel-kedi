@@ -340,12 +340,22 @@ SHA-256 özetiyle doğrulanır (bozuk ya da yarım inmiş bir güncelleme kurulm
 kendisine güvenmenin yerini tutmaz. Güvenmediğin bir bilgisayarda ya da iş bilgisayarında "Önce sor"
 ya da "Kapalı" kullan.
 
+**Kurulurken:** "Kur" denince ekranın sağ alt köşesinde küçük bir kutu çıkar: önce "Güncelleme
+indiriliyor", sonra "Güncelleme kuruluyor". Kediler puf diye gider, dosyalar yerine konur, kedi yeni
+sürümle geri gelir. Antivirüs her dosyayı taradığı için bu birkaç saniyeden yarım dakikaya kadar
+sürebilir; kutu ekranda durdukça kurulum sürüyordur. O sırada kedi yeniden açılırsa kurulum
+bozulmaz: açılan kopya kurulumun bitmesini bekler.
+
 **Ters giderse:**
 - İndirme bozuksa, internet yoksa ya da ağ GitHub'ı engelliyorsa hiçbir şey değişmez; kedi şimdiki
   sürümle sürer.
 - Kurulum yarıda kalırsa (elektrik kesintisi gibi) bir sonraki açılışta eski dosyalar geri konur.
-- Yeni sürüm açılamazsa `baslat.bat` bir kez daha çalıştırıldığında eski sürüm geri gelir ve o sürüm
-  bir daha kendiliğinden kurulmaz (bir sonraki sürüm yine denenir).
+- Yeni sürüm açılamazsa kedi bir kez daha açıldığında eski sürüm geri gelir ve o sürüm bir daha
+  kendiliğinden kurulmaz (bir sonraki sürüm yine denenir).
+- Yeni sürüm açılır ama düzgün çalışmazsa (ana döngüsü saniyelerce her adımda hata verirse) kedi bunu
+  kendisi fark eder: sürümü başarısız sayar, bir kez yeniden başlar ve eski sürüme döner.
+- Antivirüs bir dosyayı o an tarıyorsa Windows o dosyaya dokundurmaz; her dosya işlemi birkaç saniye
+  boyunca yeniden denenir.
 - Yalnızca sürümün kendi dosyaları değişir. `.venv`, ayarlar, XP ve klasöre senin koyduğun dosyalar
   yerinde kalır. Uygulamanın kendi dosyalarında elle yaptığın değişiklikler güncellemede silinir.
 
@@ -362,7 +372,21 @@ olan kediler bir sonraki denetimde yeni sürümü görür.
 
 Aynı anda yalnızca bir Pixel Kedi çalışır. Kedi ikinci kez açılırsa yeni açılan, eskisinin yerini alır:
 eskisinden kapanmasını ister, birkaç saniye bekler; eskisi yanıt vermiyorsa onu sonlandırır
-(`kedi/tekil.py`). Yani kedi takılırsa yeniden açmak yeter; ekranda iki kedi birikmez.
+(`kedi/tekil.py`). Yani kedi takılırsa yeniden açmak yeter; ekranda iki kedi birikmez. Tek ayrıcalık:
+açık kedi o an güncelleme kuruyorsa sonlandırılmaz; yeni açılan kopya çekilir, kurulum bitince kedi
+kendiliğinden geri gelir.
+
+## Kayıt (takılırsa ne olduğunu anlamak için)
+
+Kedi, başına geleni ayar klasöründeki iki dosyaya yazar (`kedi/gunluk.py`):
+
+- `kedi.log`: bu açılışın kaydı
+- `kedi.onceki.log`: bir önceki açılışın kaydı (kedi takılıp yeniden açılınca kanıt kaybolmasın)
+
+Windows'ta klasör `%APPDATA%\pixel-kedi` (Başlat → Çalıştır'a bunu yazınca açılır). Kayıtta sürüm,
+güncelleme adımları, hatalar ve ana döngü altı saniyeden uzun yanıt vermezse o an programın ne
+yaptığı bulunur. Ad, XP gibi bilgiler yazılmaz; dosyalar yalnızca bu bilgisayarda durur, hiçbir yere
+gönderilmez. Menüdeki **Tanılama raporu** bu kayıtların son satırlarını da içerir.
 
 ## Kaynak tüketimi
 
@@ -462,7 +486,7 @@ sonunda bir geçiş ölçütü vardır; karşılanmadan sonraki adıma geçilmez
 
 ### Önce: hazırlık (çevrimiçinden önce)
 
-Yapılanlar (sürüm 0.14.5): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
+Yapılanlar (sürüm 0.14.6): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
 bölünmesi, ilerlemeyi dışa / içe aktarma, tanılama raporu, hızlı gizleme, **avatar düzenleyici**
 (her kullanıcının kendine özgü tek bir kedisi: ad, renk, yaş, göz, kuyruk, kulak; çevrimiçinde
 kedilerin karışmasını azaltır).

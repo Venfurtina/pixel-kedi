@@ -1,4 +1,5 @@
 """Kendiliğinden güncelleme: denetleme, doğrulama, yedekli kurulum, geri alma, sürüm bilgisinin tutarlılığı."""
+import os
 import hashlib
 import io
 import json
@@ -162,6 +163,23 @@ def test_uygula_ve_onayla(tmp_path):
     assert kurtar.baslangic(kok) is None and agac(kok) == {**YENI, **KULLANICI, "surum.json": bilgi_bayt(YENI, "1.1.0")}
 
 
+def olu_pid():
+    """Artık çalışmayan bir sürecin numarası."""
+    import subprocess
+    import sys
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()
+    return p.pid
+
+
+def deneyen_kapandi(kok):
+    """Yeni sürümü deneyen kopya (bu test süreci) kapanmış gibi yapar: deneme kaydına ölü bir süreç numarası yazar."""
+    yol = kok / kurtar.CALISMA / kurtar.DENEME
+    deneme = kurtar.oku(yol)
+    assert deneme["deneme"] == 1 and deneme["pid"] == os.getpid()
+    kurtar.yaz(yol, {**deneme, "pid": olu_pid()})
+
+
 def test_acilmayan_surum_geri_alinir(tmp_path):
     """Yeni sürüm açılıp kendini onaylayamazsa bir sonraki açılışta eski sürüm geri gelir ve o sürüm atlanır."""
     import pixel_kedi
@@ -173,6 +191,7 @@ def test_acilmayan_surum_geri_alinir(tmp_path):
     guncelle.uygula(b, hazir, kok)
     assert agac(kok) != once
     assert pixel_kedi.kurtar(str(kok)) is None           # ilk açılış: yeni sürüm denenir (ve açılamaz)
+    deneyen_kapandi(kok)
     assert pixel_kedi.kurtar(str(kok)) == "1.1.0"        # ikinci açılış: geri alınır
     assert agac(kok) == once
     assert not (kok / kurtar.CALISMA / kurtar.ISLEM).exists() and not (kok / kurtar.CALISMA / kurtar.YEDEK).exists()
@@ -264,6 +283,21 @@ def uygulama(tmp_path, monkeypatch):
     u._bitir()
 
 
+def sahte_pencere(monkeypatch, gorulen, yanit, kayit=lambda p: (p.kur.text(), p.kurulabilir)):
+    """Güncelleme penceresi ekrana gelmez: içeriği kaydedilir ve hemen yanıtlanır.
+    yanit(): 0 sonra / kapat, 1 kur, 2 kur + "bundan sonra sormadan kur"."""
+    from kedi import guncelle_pencere
+
+    def goster(self):
+        gorulen.append(kayit(self))
+        self.grab()                                      # çizim yolları hatasız çalışır
+        y = yanit()
+        self.onay.setChecked(y == 2)
+        self.done(1 if y else 0)
+
+    monkeypatch.setattr(guncelle_pencere.GuncellemePenceresi, "show", goster)
+
+
 def _isle(u, qapp, kosul, sure=6.):
     import time
     bitis = time.time() + sure
@@ -300,14 +334,9 @@ def test_uygulama_once_sorar(uygulama):
     once = agac(kok)
     monkeypatch.setattr(guncelle, "indir", sahte_indir(bilgi_bayt(YENI, "1.1.0"), arsiv(YENI, "1.1.0"), olay["istek"]))
     yanitlar, pencereler = [0], []
-
-    def sahte_exec(self):
-        pencereler.append((self.kur.text(), self.sonra.text(), self.onay.text(), self.kurulabilir))
-        self.grab()                                      # çizim yolları hatasız çalışır
-        self.onay.setChecked(yanitlar[0] == 2)
-        return 1 if yanitlar[0] else 0
-
-    monkeypatch.setattr(guncelle_pencere.GuncellemePenceresi, "exec", sahte_exec)
+    sahte_pencere(monkeypatch, pencereler, lambda: yanitlar[0],
+                  lambda p: (p.kur.text(), p.sonra.text(), p.onay.text(), p.kurulabilir))
+    assert not hasattr(guncelle_pencere.GuncellemePenceresi, "__enter__")
     u.gun["sonraki"] = 0.
     assert _isle(u, qapp, lambda: len(pencereler) == 1), u.gun["durum"]
     assert pencereler[0] == ("Kur", "Sonra", "Bundan sonra sormadan kur", True)
@@ -366,8 +395,8 @@ def test_exe_kendini_kurmaz(uygulama):
     u.ayarla("guncelleme", "otomatik")
     monkeypatch.setattr(guncelle, "indir", sahte_indir(bilgi_bayt(YENI, "1.1.0"), arsiv(YENI, "1.1.0"), olay["istek"]))
     gorulen = []
-    monkeypatch.setattr(guncelle_pencere.GuncellemePenceresi, "exec",
-                        lambda self: gorulen.append((self.kur.text(), self.kurulabilir)) or 0)
+    sahte_pencere(monkeypatch, gorulen, lambda: 0)
+    assert guncelle_pencere.EN > 0
     u.gun["sonraki"] = 0.
     assert _isle(u, qapp, lambda: len(gorulen) == 1), u.gun["durum"]
     assert gorulen == [("Sayfayı aç", False)]            # yalnızca bildirir
@@ -398,8 +427,8 @@ def test_kurulum_bicimi_ve_yeniden_kurulum(uygulama, tmp_path):
     u.ayarla("guncelleme", "otomatik")
     monkeypatch.setattr(guncelle, "indir", sahte_indir(bilgi_bayt(yeni, "1.1.0"), arsiv(yeni, "1.1.0"), olay["istek"]))
     gorulen, acilan = [], []
-    monkeypatch.setattr(guncelle_pencere.GuncellemePenceresi, "exec",
-                        lambda self: gorulen.append((self.kur.text(), self.kurulabilir)) or 1)
+    sahte_pencere(monkeypatch, gorulen, lambda: 1)
+    assert guncelle_pencere.EN > 0
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: acilan.append(url.toString()) or True)
     u.gun["sonraki"] = 0.
     assert _isle(u, qapp, lambda: len(acilan) == 1), u.gun["durum"]
@@ -418,6 +447,7 @@ def test_simge_degisince_kisayollar_yenilenir(uygulama):
     assert acilis.destekli() or acilis.__dict__["simgeleri_yenile"]() is True        # (sahtesi çağrılabiliyor)
     cagri.clear()
     u.ayarla("guncelleme", "otomatik")
+    u._saglam_adim = 99                                  # (ana döngü sağlıklı dönüyor sayılır)
     for surum, yeni in (("1.1.0", YENI), ("1.2.0", {**YENI, "assets/kedi.ico": b"yeni simge"}),
                         ("1.3.0", {**YENI, "assets/kedi.ico": b"daha da yeni simge"})):
         b, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(yeni, surum)))
@@ -443,8 +473,8 @@ def test_pencere_kapaninca_kedi_donmaz(uygulama):
     asil = u._yokla
 
     def yokla(simdi):                                    # pencere açıkken kedinin döngüsü dönüyor mu
-        if u._soru_acik:
-            acikken.append(simdi)
+        if u._soru_acik:                                 # pencere kipsiz: uygulamanın geri kalanını kilitlemez
+            acikken.append((u._soru.isVisible(), u._soru.isModal(), qapp.activeModalWidget() is None))
         return asil(simdi)
 
     monkeypatch.setattr(u, "_yokla", yokla)
@@ -452,16 +482,217 @@ def test_pencere_kapaninca_kedi_donmaz(uygulama):
     u._deneme["yanit"] = "sonra"
     u.gun["sonraki"] = 0.
     assert _isle(u, qapp, lambda: u.gun["soruldu"] and not u._soru_acik and u.gun["bilgi"] is not None and olay["istek"]
-                 and not qapp.activeModalWidget() and len(acikken) >= 2, 8.), (u.gun["durum"], len(acikken))
+                 and u._soru is None and len(acikken) >= 2, 8.), (u.gun["durum"], len(acikken))
+    assert set(acikken) == {(True, False, True)}
+    assert u._durum_kutusu is None                       # "Sonra": bilgi kutusu hiç açılmadı
     assert isValid(ekran) and isValid(u.ekran) and ekran.geometry().width() > 0
     for _ in range(40):                                  # kedi adım atmayı sürdürür: hata yok
         u.adim()
     assert agac(kok) == once and olay["yeniden"] == 0 and not any(k.bitti for k in u.kediler)
     # 2) "Kur": bu kez güncelleme indirilir, kedi gider, dosyalar değişir, yeniden başlatma istenir
     u._deneme["yanit"] = "kur"
+    kutu = []
+    asil_adim = u._guncelleme_adim
+
+    def izle():                                          # "Kur"dan sonra ekranda ne yazıyor, kurulurken ne görünüyor
+        if u._durum_kutusu is not None and u._durum_kutusu.isVisible():
+            kayit = (u._durum_kutusu._metin, u._kuruluyor, any(w.isVisible() for w in u._pencereler()))
+            if kayit not in kutu:
+                kutu.append(kayit)
+        asil_adim()
+
+    monkeypatch.setattr(u, "_guncelleme_adim", izle)
     u.guncelleme_denetle(elle=True)
     assert _isle(u, qapp, lambda: olay["yeniden"] == 1, 8.), u.gun["durum"]
     assert isValid(u.ekran) and agac(kok) == {**YENI, **KULLANICI, "surum.json": bilgi_bayt(YENI, "1.1.0")}
+    # "Kur"dan sonra bilgi kutusu: önce indiriliyor, sonra kuruluyor; dosyalar yerine konurken ekranda kedi/eşya kalmaz
+    assert kutu[0] == ("Güncelleme indiriliyor", False, True), kutu
+    assert kutu[-1] == ("Güncelleme kuruluyor", True, False), kutu
+    assert u._kuruluyor and not any(w.isVisible() for w in u._pencereler())
+
+
+def test_iki_kez_acilinca_geri_alinmaz(tmp_path):
+    """Yeni sürümü deneyen kopya hâlâ çalışırken kedi ikinci kez açılırsa (yanıt vermiyor sanılıp) güncelleme geri
+    alınmaz; geri alma yalnızca deneyen kopya kapanmışsa ya da çok eskiyse yapılır."""
+    kok = kur(tmp_path, ESKI, "1.0.0", KULLANICI)
+    once = agac(kok)
+    b, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(YENI, "1.1.0")))
+    guncelle.uygula(b, hazir, kok)
+    yeni = agac(kok)
+    deneme = kok / kurtar.CALISMA / kurtar.DENEME
+    assert kurtar.baslangic(kok) is None                 # ilk kopya: yeni sürümü dener
+    assert kurtar.oku(deneme)["pid"] == os.getpid() and kurtar.oku(deneme)["deneme"] == 1
+    for _ in range(3):                                   # aynı anda açılan öbür kopyalar: deneyen çalışıyor, dokunulmaz
+        assert kurtar.baslangic(kok) is None and agac(kok) == yeni
+    assert kurtar.oku(deneme)["deneme"] == 1 and not (kok / kurtar.CALISMA / kurtar.ATLA).exists()
+    kurtar.yaz(deneme, {**kurtar.oku(deneme), "zaman": 5.})          # deneyen kopya çok eskiden kalma: takılmış sayılır
+    assert kurtar.baslangic(kok) == "1.1.0" and agac(kok) == once
+    assert kurtar.surec_acik(os.getpid()) and not kurtar.surec_acik(olu_pid())
+    assert not any(kurtar.surec_acik(x) for x in (0, -1, None, "12", True, 10 ** 9))
+
+
+def test_duzgun_calismayan_surum_geri_alinir(tmp_path):
+    """Yeni sürüm açıldı ama ana döngüsü çalışmıyor: uygulama denemeyi başarısız sayar; sonraki açılışta geri alınır."""
+    kok = kur(tmp_path, ESKI, "1.0.0", KULLANICI)
+    once = agac(kok)
+    assert guncelle.basarisiz(kok) is False              # bekleyen deneme yok
+    b, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(YENI, "1.1.0")))
+    guncelle.uygula(b, hazir, kok)
+    assert kurtar.baslangic(kok) is None                 # yeni sürüm deneniyor (bu süreç çalışıyor)
+    assert guncelle.basarisiz(kok) is True               # ... ama düzgün çalışmıyor
+    assert kurtar.baslangic(kok) == "1.1.0" and agac(kok) == once     # süreç hâlâ açık olsa da geri alınır
+    assert guncelle.denetle(kok, "1.0.0", sahte_indir(bilgi_bayt(YENI, "1.1.0"), b"")) is None        # o sürüm atlanır
+
+
+KILIT_BETIGI = """
+import sys, time
+sys.path.insert(0, {kok!r})
+from kedi import kurtar
+k = kurtar.Kilit({hedef!r})
+print("tuttum" if k.al(5) else "alamadim", flush=True)
+time.sleep(60)
+"""
+
+
+def test_guncelleme_kilidi(tmp_path, monkeypatch):
+    """Bir kopya dosyaları yerine koyarken (güncelleme kilidini tutarken) açılan ikinci kopya yarım hâldeki
+    dosyalara dokunmaz, kendi de kurmaya kalkmaz; kilit bırakılınca işini görür."""
+    import subprocess
+    kok = kur(tmp_path / "kurulu", ESKI, "1.0.0", KULLANICI)
+    once = agac(kok)
+    assert not kurtar.mesgul(kok) and not (kok / kurtar.CALISMA).exists()      # hiç güncelleme yok: klasör de açılmaz
+    b, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(YENI, "1.1.0")))
+    assert not kurtar.mesgul(kok)
+    betik = tmp_path / "kilit_tut.py"
+    betik.write_text(KILIT_BETIGI.format(kok=str(KOK), hedef=str(kok)), "utf8")
+    tutan = subprocess.Popen([sys.executable, str(betik)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert tutan.stdout.readline().strip() == "tuttum"
+        assert kurtar.mesgul(kok) and not kurtar.Kilit(kok).al(.3)
+        # kurulum yarıda görünüyor (işlem kaydı var, deneme kaydı yok) ama kuran kopya hâlâ çalışıyor: dokunulmaz
+        kurtar.yaz(kok / kurtar.CALISMA / kurtar.ISLEM, dict(onceki="1.0.0", yeni="1.1.0", yedek=[], eklenen=["kedi/yeni.py"]))
+        (kok / "kedi" / "yeni.py").write_bytes(b"yarim")
+        monkeypatch.setattr(kurtar, "KILIT_BEKLEME", .4)
+        assert kurtar.baslangic(kok) is None and (kok / "kedi" / "yeni.py").exists()
+        monkeypatch.setattr(guncelle, "KILIT_SABRI", .4)
+        with pytest.raises(guncelle.GuncellemeHatasi, match="başka bir kopya"):
+            guncelle.uygula(b, hazir, kok)
+        assert (kok / "kedi" / "yeni.py").read_bytes() == b"yarim"
+    finally:
+        tutan.kill()
+        tutan.wait()
+    # kuran kopya kapandı (kilidi işletim sistemi bıraktı): yarım kurulum şimdi geri alınır
+    assert not kurtar.mesgul(kok)
+    assert kurtar.baslangic(kok) == "1.1.0" and agac(kok) == once
+    with kurtar.Kilit(kok) as k:                         # aynı süreçte: al / bırak
+        assert k.al() and not kurtar.Kilit(kok).al(.2)
+    assert kurtar.Kilit(kok).al()
+
+
+def test_dosya_islemleri_yeniden_denenir(tmp_path, monkeypatch):
+    """Antivirüs yeni yazılan dosyayı tararken Windows o dosyaya dokundurmaz ("izin yok"): işlem kısa aralarla
+    yeniden denenir; güncelleme bu yüzden yarıda kalmaz."""
+    import shutil
+    sayac = []
+
+    def nazli(x):
+        sayac.append(x)
+        if len(sayac) < 4:
+            raise PermissionError(13, "antivirüs tarıyor")
+        return x * 2
+
+    assert kurtar.yeniden(nazli, 21) == 42 and len(sayac) == 4
+    with pytest.raises(FileNotFoundError):               # geçici olmayan hata bekletilmeden verilir
+        kurtar.yeniden(os.remove, str(tmp_path / "yok"))
+    t = __import__("time").monotonic()
+    with pytest.raises(PermissionError):                 # süre dolunca asıl hata
+        kurtar.yeniden(lambda: nazli.__call__(0) if False else (_ for _ in ()).throw(PermissionError(13, "hep")), sure=.5)
+    assert .4 < __import__("time").monotonic() - t < 3.
+    # güncellemede: her dosyanın yerine konması ilk iki denemede "izin yok" der
+    kok = kur(tmp_path / "kurulu", ESKI, "1.0.0", KULLANICI)
+    b, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(YENI, "1.1.0")))
+    asil_replace, asil_copy, denemeler = os.replace, shutil.copyfile, {}
+
+    def tarayan(islev):
+        def sarili(kaynak, hedef, *a, **kw):
+            n = denemeler[(islev.__name__, str(hedef))] = denemeler.get((islev.__name__, str(hedef)), 0) + 1
+            if n <= 2 and ".guncelleme" not in str(hedef).replace("\\", "/").split("/")[-1]:
+                raise PermissionError(13, "antivirüs tarıyor", str(hedef))
+            return islev(kaynak, hedef, *a, **kw)
+        return sarili
+
+    monkeypatch.setattr(os, "replace", tarayan(asil_replace))
+    monkeypatch.setattr(shutil, "copyfile", tarayan(asil_copy))
+    sonuc = guncelle.uygula(b, hazir, kok)
+    monkeypatch.undo()
+    assert sonuc["degisen"] >= 1 and max(denemeler.values()) == 3
+    assert agac(kok) == {**YENI, **KULLANICI, "surum.json": bilgi_bayt(YENI, "1.1.0")}
+
+
+def test_ana_dongu_hatasi_kediyi_dondurmaz(uygulama, tmp_path):
+    """Ana döngü her adımda hata verirse (kedi donmuş görünür): hata kayda yazılır, zamanlayıcı çalışmayı sürdürür;
+    saniyelerce düzelmezse yeni kurulan sürüm başarısız sayılır ve kedi kendini bir kez yeniden başlatır."""
+    from kedi import gunluk, uygulama as U
+    u, kok, olay, monkeypatch, qapp = uygulama
+    assert gunluk.baslat(tmp_path / "kayit", bekci=False)
+    b, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(YENI, "1.1.0")))
+    guncelle.uygula(b, hazir, kok)
+    assert kurtar.baslangic(kok) is None                 # yeni sürüm deneniyor
+    for _ in range(5):
+        u._zamanli_adim()                                # sağlıklı adımlar
+    assert u._hata_ardarda == 0 and u._saglam_adim >= 5
+    # onay: ana döngü yeterince sağlıklı adım atmadan yeni sürüm onaylanmaz
+    u._saglam_adim = 0
+    u._guncelleme_onayla()
+    assert (kok / kurtar.CALISMA / kurtar.DENEME).exists()
+    saglam = u._saglam_adim
+
+    def bozuk():
+        raise RuntimeError("deneme: her adımda hata")
+
+    monkeypatch.setattr(u, "_adim", bozuk)
+    monkeypatch.setattr(U, "HATA_SABRI", 0.)
+    monkeypatch.delenv("PIXEL_KEDI_KURTARMA", raising=False)
+    for _ in range(29):
+        u._zamanli_adim()                                # hata dışarı sızmaz
+    assert u._hata_ardarda == 29 and olay["yeniden"] == 0 and u._saglam_adim == saglam
+    for _ in range(40):
+        u._zamanli_adim()
+    assert olay["yeniden"] == 1                          # bir kez yeniden başlattı
+    assert kurtar.oku(kok / kurtar.CALISMA / kurtar.DENEME)["pid"] == 0          # deneme başarısız: sonraki açılışta geri alınır
+    kayit = (tmp_path / "kayit" / "kedi.log").read_text("utf8")
+    assert kayit.count("ana döngüde hata") == 3 and "deneme: her adımda hata" in kayit and "yeniden başlatıyor" in kayit
+    # yeniden başlatılan kopyada da aynı hata sürerse bir daha başlatmaz (döngüye girmez)
+    u._hata_ardarda = 0
+    for _ in range(60):
+        u._zamanli_adim()
+    assert olay["yeniden"] == 1 and "yakın zamanda zaten" in (tmp_path / "kayit" / "kedi.log").read_text("utf8")
+    monkeypatch.delenv("PIXEL_KEDI_KURTARMA", raising=False)
+    assert kurtar.baslangic(kok) == "1.1.0"              # sonraki açılış: eski sürüme dönülür
+    gunluk.baslat(tmp_path / "kayit2", bekci=False)
+
+
+def test_kurulum_sirasinda_kapanma_bekletilir(uygulama):
+    """Dosyalar yerine konurken yeni bir kedi açılır ya da çıkış istenirse kurulum yarıda bırakılmaz."""
+    u, kok, olay, monkeypatch, qapp = uygulama
+    bitti = []
+    monkeypatch.setattr(u, "_bitir", lambda: bitti.append(1))
+
+    class Yeni:                                          # "yerine yeni bir kedi açıldı"
+        @staticmethod
+        def kapanmali():
+            return True
+
+    u.tekil = Yeni
+    u._kuruluyor = True
+    assert u._yokla(0.) is False and not bitti
+    u.cik()
+    assert not bitti and not u._cikiyor
+    u.guncelleme_sor()
+    assert u._soru is None
+    u._kuruluyor = False
+    assert u._yokla(0.) is True and bitti == [1]
+    monkeypatch.undo()
 
 
 def test_pencereler_ekran_nesnesini_baglamaz():

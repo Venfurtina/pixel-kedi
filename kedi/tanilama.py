@@ -5,7 +5,7 @@ import platform
 import sys
 from pathlib import Path
 
-from . import SURUM, ayarlar, guncelle, pencereler, yazi
+from . import SURUM, ayarlar, guncelle, gunluk, pencereler, yazi
 
 
 def _maskele(metin):
@@ -56,10 +56,6 @@ def rapor(app):
           f"Kısayol ({app.kisayol_yazi}): {'kayıtlı' if app.kisayol.kayitli else 'kayıtlı değil'}",
           "", "AYARLAR"]
     s += [f"  {k} = {v!r}" for k, v in sorted(app.ayar.items())]
-    s += ["", "HATA KAYDI (son 40 satır)"]
-    try:
-        satirlar = ayarlar._dosya().with_name("kedi.log").read_text("utf8", errors="replace").splitlines()[-40:]
-        s += [f"  {x}" for x in satirlar] or ["  (boş)"]
-    except OSError:
-        s.append("  (kayıt dosyası yok)")
+    s += ["", "KAYIT (önceki ve şimdiki açılışın son satırları)"]
+    s += [f"  {x}" for x in gunluk.son_satirlar(ayarlar.klasor(), 60)] or ["  (kayıt dosyası yok)"]
     return _maskele("\n".join(s)) + "\n"

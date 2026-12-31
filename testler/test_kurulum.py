@@ -105,8 +105,8 @@ def test_derleme_is_akisi():
     adimlar = d["jobs"]["kurulum"]["steps"]
     adlar = [a.get("name") for a in adimlar]
     sira = ["Testler", "Paketle", "Paketi dene", "Kurulum programini derle", "Kurulumu dene", "Guncellemeyi dene",
-            "Sorarak guncellemeyi dene", "Cift acilisi dene", "Kaldirmayi dene", "Eski surumun ustune kurmayi dene",
-            "Yayinla"]
+            "Sorarak guncellemeyi dene", "Cift acilisi dene", "Kurulum sirasinda yeniden acmayi dene", "Kaldirmayi dene",
+            "Eski surumun ustune kurmayi dene", "Yayinla"]
     assert [a for a in adlar if a in sira] == sira       # yayın, bütün denemelerden sonra gelir
     yayin = adimlar[adlar.index("Yayinla")]
     assert "success()" in yayin["if"] and "refs/heads/main" in yayin["if"]       # yalnızca main'de ve her şey geçtiyse

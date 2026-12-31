@@ -1,5 +1,5 @@
 {
- "tr": "Kedinin adı artık yalnızca dakikada bir, 10 saniye görünür; fare üstüne gelince görünmez.",
- "en": "The cat's name now shows only once a minute for 10 seconds, no longer on hover.",
- "de": "Der Name der Katze erscheint nur noch einmal pro Minute für 10 Sekunden, nicht mehr beim Überfahren."
+ "tr": "Güncelleme sağlamlaştı: kurulurken ekranda bilgi çıkar, kedi yeniden açılsa da bozulmaz; takılırsa kendini toparlar.",
+ "en": "Sturdier updates: a note shows while installing, reopening the cat can't break it, and a stuck cat recovers.",
+ "de": "Robustere Updates: Hinweis während der Installation, erneutes Öffnen stört nicht, eine hängende Katze erholt sich."
 }

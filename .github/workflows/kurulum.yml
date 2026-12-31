@@ -82,6 +82,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python kurulum/dene.py cift
 
+      - name: Kurulum sirasinda yeniden acmayi dene
+        if: ${{ !cancelled() }}
+        run: python kurulum/dene.py telas
+
       - name: Kaldirmayi dene
         if: ${{ !cancelled() }}
         run: python kurulum/dene.py kaldir

@@ -6,6 +6,7 @@
     python kurulum/dene.py guncelleme   kurulu kediye eski sürüm numarası verir; açık depodan kendini güncelliyor mu?
     python kurulum/dene.py sor          aynısı "önce sor" kipinde: pencere açıkken kedi yaşıyor mu, "Kur" kuruyor mu?
     python kurulum/dene.py cift         kedi ikinci kez açılınca tek kedi kalıyor mu (eskisi takılmış olsa da)?
+    python kurulum/dene.py telas        güncelleme kurulurken (yavaş antivirüs taklidi) kedi yeniden açılırsa bozuluyor mu?
     python kurulum/dene.py kaldir       kaldırır; klasör ve kayıtlar gidiyor mu?
     python kurulum/dene.py yukseltme    eski sürümün üstüne kurar; eski kedi kapanıyor, kısayollar yenileniyor mu?
 
@@ -299,6 +300,14 @@ def cift():
         durum = f"takılan {'açık' if a.poll() is None else 'kapandı'}, yeni {'açık' if b.poll() is None else 'kapandı'}, süreç {len(surecler())}"
         kapat()
         kal("Çift açılış", f"takılmış kedinin yerine yenisi geçemedi: {durum}\n{hata_yazisi(KURULU)}")
+    # takılan kedi iz bıraktı mı: bekçi, ana döngünün durduğunu ve o an ne yapıldığını kayda yazmış olmalı
+    kayit = ""
+    for ad in ("kedi.onceki.log", "kedi.log"):
+        if (AYAR / ad).exists():
+            kayit += (AYAR / ad).read_text("utf8", errors="replace")
+    if "ANA DÖNGÜ YANIT VERMİYOR" not in kayit or "_yokla" not in kayit:
+        kapat()
+        kal("Çift açılış", f"takılan kedi kayda iz bırakmadı:\n{kayit[-1200:]}")
     # kurulum programının kullandığı "--kapat": açık kediyi kapatır, yenisini açmaz
     t = time.time()
     k = subprocess.run([str(KURULU / "runtime" / BASLATICI), str(KURULU / "pixel_kedi.py"), "--kapat"], cwd=str(KURULU), timeout=40)
@@ -309,7 +318,57 @@ def cift():
         kapat()
         kal("Çift açılış", f"--kapat açık kediyi kapatmadı: {durum}")
     bildir("Çift açılış", f"ikinci kez açılan kedi eskisinin yerini aldı ({devir:.1f} sn); takılmış kedi sonlandırıldı ve yenisi açıldı "
-                          f"({devir2:.1f} sn); ikisinde de ekranda tek kedi kaldı; --kapat açık kediyi {kapanis:.1f} sn'de kapattı")
+                          f"({devir2:.1f} sn), takılma kayda geçti; ikisinde de ekranda tek kedi kaldı; --kapat açık kediyi "
+                          f"{kapanis:.1f} sn'de kapattı")
+    kapat()
+
+
+def telas():
+    """Telaşlı kullanıcı: güncelleme dosyaları yerine konurken (antivirüs taradığı için uzun süren kurulum taklidi)
+    kedi iki kez daha açılır. Kurulum bozulmamalı, geri alınmamalı; sonunda yeni sürümle tek kedi kalmalı."""
+    kapat()
+    dal = eski_surum_yap()
+    ayar_yaz(guncelleme="otomatik")
+    for ad in ("kedi.log", "kedi.onceki.log"):
+        if (AYAR / ad).exists():
+            (AYAR / ad).unlink()
+    c = KURULU / ".guncelleme"
+    t = time.time()
+    ac(KURULU, PIXEL_KEDI_DENEME_YAVAS="8")               # dosyalar yerine konmadan önce 8 sn bekler (kilidi tutarak)
+    while time.time() - t < 120 and not (c / "kilit").exists():
+        time.sleep(.1)
+    if not (c / "kilit").exists():
+        kapat()
+        kal("Telaşlı açılış", f"120 sn içinde kurulum başlamadı\n{hata_yazisi(KURULU)}")
+    basladi = time.time() - t
+    time.sleep(1.)
+    ac(KURULU)                                            # "kedi kayboldu, yeniden açayım"
+    time.sleep(2.)
+    ac(KURULU)                                            # "hâlâ gelmedi"
+    durum, saglam = "", 0
+    while time.time() - t < 180:
+        time.sleep(2)
+        try:
+            simdiki = surum(KURULU)
+        except (OSError, AttributeError):
+            simdiki = "?"
+        durum = (f"sürüm {simdiki} · çalışan süreç {len(surecler())} · deneme kaydı {'var' if (c / 'deneme.json').exists() else 'yok'} · "
+                 f"işlem kaydı {'var' if (c / 'islem.json').exists() else 'yok'} · atla kaydı {'var' if (c / 'atla.json').exists() else 'yok'}")
+        tamam = (simdiki not in ("0.0.1", "?") and len(surecler()) == 1 and not (c / "deneme.json").exists()
+                 and not (c / "islem.json").exists())
+        saglam = saglam + 1 if tamam else 0
+        if saglam >= 4:                                   # 8 sn boyunca aynı sağlam durum
+            break
+    kayit = ""
+    for ad in ("kedi.onceki.log", "kedi.log"):
+        if (AYAR / ad).exists():
+            kayit += f"--- {ad}\n" + (AYAR / ad).read_text("utf8", errors="replace")
+    if saglam < 4 or (c / "atla.json").exists() or "Traceback" in kayit or "dönüldü" in kayit \
+            or (KURULU / "benim_dosyam.txt").read_text("utf8") != "kullanıcının dosyası":
+        kapat()
+        kal("Telaşlı açılış", f"kurulum sırasında yeniden açılınca bozuldu: {durum}\n{kayit[-1500:]}")
+    bildir("Telaşlı açılış", f"kurulum {basladi:.0f}. sn'de başladı; dosyalar yerine konurken kedi iki kez daha açıldı: kurulum "
+                             f"bozulmadı, geri alınmadı; depodan ({dal}) 0.0.1 -> {surum(KURULU)}, {time.time() - t:.0f} sn sonunda tek kedi")
     kapat()
 
 
@@ -386,4 +445,4 @@ def test():
 
 if __name__ == "__main__":
     {"test": test, "paket": paket, "kurulum": kurulum, "guncelleme": guncelleme, "sor": sor, "cift": cift,
-     "kaldir": kaldir, "yukseltme": yukseltme}[sys.argv[1]]()
+     "kaldir": kaldir, "yukseltme": yukseltme, "telas": telas}[sys.argv[1]]()

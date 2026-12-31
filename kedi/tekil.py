@@ -60,13 +60,18 @@ class _Windows:
         """Kilidi `sure` saniye içinde alabildi mi? (Sahibi öldüyse de alınmış sayılır.)"""
         return bool(self.kilit) and self.k.WaitForSingleObject(self.kilit, int(sure * 1000)) in (0x0, 0x80)
 
-    def al(self):
-        """Tek kedi olmayı dener. "ilk": başka kedi yoktu; "devraldi": eskisinin yerini aldı; "alamadi"."""
+    def al(self, mesgul=None):
+        """Tek kedi olmayı dener. "ilk": başka kedi yoktu; "devraldi": eskisinin yerini aldı; "alamadi".
+        "bekledi": eski kedi şu an güncelleme kuruyor (mesgul() doğru); ona dokunulmaz, kilit de alınmaz:
+        kurulum bitince kendisi yeniden açılacaktır, bu kopya çekilmelidir."""
         sonuc = "ilk"
         if not self._kilidi_al(0):
             sonuc = "devraldi"
             self.k.SetEvent(self.olay)                   # eskisinden kapanmasını iste
             if not self._kilidi_al(SABIR):
+                if mesgul is not None and mesgul():      # yanıt vermiyor değil, güncelleme kuruyor: sonlandırılmaz
+                    self.k.ResetEvent(self.olay)
+                    return "bekledi"
                 self._sonlandir()                        # yanıt vermiyor: sonlandır
                 if not self._kilidi_al(3.):
                     sonuc = "alamadi"
@@ -123,7 +128,7 @@ class _Dosya:
             return False
         return b"pixel_kedi" in komut or b"-m kedi" in komut
 
-    def al(self):
+    def al(self, mesgul=None):
         import signal
         self.klasor.mkdir(parents=True, exist_ok=True)
         self._dosya = open(self.klasor / "calisan.kilit", "a+")
@@ -138,6 +143,10 @@ class _Dosya:
                 except OSError:
                     pass
             if not self._kilidi_al(SABIR):
+                if mesgul is not None and mesgul():      # yanıt vermiyor değil, güncelleme kuruyor: sonlandırılmaz
+                    self._dosya.close()
+                    self._dosya = None
+                    return "bekledi"
                 if bizim:
                     try:
                         os.kill(pid, signal.SIGKILL)     # yanıt vermiyor: sonlandır
