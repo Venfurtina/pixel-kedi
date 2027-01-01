@@ -268,7 +268,7 @@ def test_ikinci_oyuncak_kediyi_sikistirmaz(uygulama, monkeypatch):
     omur = float(u.ayar["oyuncak_omru"])
     assert u.oyuncak is None                             # ikinci oyuncağın da süresi doldu
     assert say["d_oyna"] / 30 < omur + 15, dict(say)     # oyun, oyuncak kadar sürdü (sonsuza kadar değil)
-    assert len(say) >= 3 and k.davranis != "d_oyna", dict(say)      # kedi hayatına devam etti
+    assert k.davranis != "d_oyna" and sum(n for d, n in say.items() if d != "d_oyna") > 60 * 30, dict(say)     # hayatına devam etti
     # oyuncak varken gizle / göster (kısayol, tepsi, tam ekran uygulama)
     u.oyuncak_firlat()
     for _ in range(40):
@@ -281,7 +281,7 @@ def test_ikinci_oyuncak_kediyi_sikistirmaz(uygulama, monkeypatch):
     u.gizle_goster()
     assert oy.canli is False and u.oyuncak is None
     say = saat.benzet(u, 90.)
-    assert say["d_oyna"] / 30 < 3 and len(say) >= 2, dict(say)
+    assert say["d_oyna"] / 30 < 3 and k.davranis != "d_oyna", dict(say)      # (uyumayı da seçebilir: önemli olan oynamaması)
     # kedinin beyni de kendini korur: oyuncak "canlı" kalsa bile uygulamadan düştüyse oyun biter
     u.oyuncak_firlat()
     for _ in range(40):
