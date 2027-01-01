@@ -319,13 +319,20 @@ pencereden pencereye atlar, ekran kenarına tırmanır, komşu ekrana geçer.
 ## Kendiliğinden güncelleme
 
 Kedi açıldıktan birkaç saniye sonra (ve açık kaldıkça altı saatte bir) yeni bir sürüm var mı diye
-bakar. Varsa indirir, kurar ve kendini yeniden başlatır; ZIP indirip ayıklamak gerekmez.
+bakar. Ne yapacağı kurulum biçimine ve kipe bağlıdır:
 
-| Kip | Ne yapar |
-| --- | --- |
-| **Önce sor** (varsayılan) | Yeni sürüm bulununca küçük bir pencere açar: Kur / Sonra. "Bundan sonra sormadan kur" işaretlenirse kip kendiliğinden olur |
-| **Kendiliğinden kur** | Sormadan indirir ve kurar; kedi puf diye gidip yeni sürümle geri gelir |
-| **Kapalı** | Hiç bakmaz; internete hiç bağlanmaz |
+| Kip | Kurulum programıyla kurulan kedi | ZIP'ten çalışan kopya (`baslat.bat`) |
+| --- | --- | --- |
+| **Önce sor** (varsayılan) | Küçük bir pencere açar: İndir / Sonra. "İndir" kurulum programını tarayıcıda indirir; onu çalıştırınca kedi kapanır, yeni sürüm kurulur, kedi geri gelir. **Kedi kendi dosyalarına dokunmaz** | Pencere açar: Kur / Sonra. "Kur" denince indirir, dosyalarını değiştirir, yeniden başlar |
+| **Kendiliğinden kur** | Sormadan indirir, kendi dosyalarını değiştirir ve yeniden başlar (aşağıdaki uyarıya bak) | Aynısı |
+| **Kapalı** | Hiç bakmaz; internete hiç bağlanmaz | Aynısı |
+
+**Neden kurulu kedi varsayılanda kendini kurmuyor:** Bir programın internetten kod indirip kendi
+dosyalarını değiştirmesi ve yeniden başlaması, zararlı yazılımların da yaptığı bir şeydir. Davranışa
+bakan antivirüsler bunu engelleyebilir; Bitdefender'lı bir bilgisayarda kedi tam güncellenirken
+"zararlı" sayılıp engellendi (kurulum programı ise sorunsuz çalışıyordu). Bu yüzden kurulu kedi
+varsayılanda yalnızca haber verir ve güncellemeyi, kullanıcının kendi çalıştırdığı kurulum programı
+yapar. "Kendiliğinden kur" bilerek seçilebilir; antivirüsün buna izin vermesi gerekir.
 
 Kip, kediye sağ tık → Ayarlar → **Güncelleme** ile ya da saatin yanındaki simgenin menüsünden
 değişir; aynı menüde **Güncellemeleri denetle** de vardır. Ayar bilgisayara özeldir: bir bilgisayarda
@@ -365,8 +372,8 @@ bozulmaz: açılan kopya kurulumun bitmesini bekler.
   yerinde kalır. Uygulamanın kendi dosyalarında elle yaptığın değişiklikler güncellemede silinir.
 
 `Pixelcat.exe` kendi dosyalarını değiştiremez; orada yeni sürüm yalnızca bildirilir. Kurulum
-programıyla kurulan kedi ise kendini günceller. Tek ayrıcalık: yeni sürüm başka bir kitaplık
-istiyorsa (çok seyrek) kendiliğinden kurulamaz; kedi yeni kurulum programının sayfasını önerir.
+programıyla kurulan kedi "kendiliğinden kur" kipinde kendini günceller; tek ayrıcalık: yeni sürüm
+başka bir kitaplık istiyorsa (çok seyrek) kendiliğinden kurulamaz, kedi yeni kurulum programını önerir.
 
 **Yayınlamak (geliştirici):** Sürüm numarasını `kedi/__init__.py` içinde artır, notu
 `araclar/surum_notu.json` içine yaz, `python araclar/yayinla.py` ile `surum.json` dosyasını yeniden
@@ -492,7 +499,7 @@ sonunda bir geçiş ölçütü vardır; karşılanmadan sonraki adıma geçilmez
 
 ### Önce: hazırlık (çevrimiçinden önce)
 
-Yapılanlar (sürüm 0.14.7): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
+Yapılanlar (sürüm 0.14.8): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
 bölünmesi, ilerlemeyi dışa / içe aktarma, tanılama raporu, hızlı gizleme, **avatar düzenleyici**
 (her kullanıcının kendine özgü tek bir kedisi: ad, renk, yaş, göz, kuyruk, kulak; çevrimiçinde
 kedilerin karışmasını azaltır).

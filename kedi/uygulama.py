@@ -1001,14 +1001,16 @@ class Uygulama:
         PIXEL_KEDI_DENEME_NABIZ: yarım saniyede bir yazılan dosya (kedinin döngüsü çalışıyor mu?)
         PIXEL_KEDI_DENEME_YANIT: "kur" ya da "sonra"; güncelleme penceresi birkaç saniye sonra böyle yanıtlanır
         PIXEL_KEDI_DENEME_TAKIL: bu kadar saniye sonra kedi yanıt vermez olur
-        PIXEL_KEDI_DENEME_PENCERE: kedi, ekrandaki gerçek bir pencerenin üstüne konur (orada donuyor mu?)"""
+        PIXEL_KEDI_DENEME_PENCERE: kedi, ekrandaki gerçek bir pencerenin üstüne konur (orada donuyor mu?)
+        PIXEL_KEDI_DENEME_ADRES: tarayıcıda açılacak adres tarayıcı yerine bu dosyaya yazılır"""
         try:
             takil = float(os.environ.get("PIXEL_KEDI_DENEME_TAKIL", "0") or 0)
         except ValueError:
             takil = 0.
         return dict(nabiz=os.environ.get("PIXEL_KEDI_DENEME_NABIZ", ""), yanit=os.environ.get("PIXEL_KEDI_DENEME_YANIT", ""),
                     takil=takil, baslangic=time.perf_counter(), sayac=0,
-                    pencere=bool(os.environ.get("PIXEL_KEDI_DENEME_PENCERE")))
+                    pencere=bool(os.environ.get("PIXEL_KEDI_DENEME_PENCERE")),
+                    adres=os.environ.get("PIXEL_KEDI_DENEME_ADRES", ""))
 
     def _kapanis_bitti(self):
         """Kediler puf diye gitti: uygulama kapanır; bekleyen bir güncelleme varsa önce o kurulur."""
@@ -1104,7 +1106,10 @@ class Uygulama:
             g["sonraki"] = min(g["sonraki"], time.monotonic() + 120.)
             return
         g["soruldu"] = True
-        d = GuncellemePenceresi(g["bilgi"], self.sprite, yeniden_kurulum=yeniden_kurulum)
+        # Kurulum programıyla kurulan kedi "önce sor" kipinde kendi dosyalarını değiştirmez: pencere kurulum
+        # programını indirmeyi önerir (guncelle.kendi_kurar).
+        d = GuncellemePenceresi(g["bilgi"], self.sprite, kurulabilir=guncelle.kendi_kurar(self.ayar["guncelleme"]),
+                                yeniden_kurulum=yeniden_kurulum)
         d.setModal(False)
         d.setAttribute(Qt.WA_ShowWithoutActivating)      # yazı yazan birinin elinin altına girip Enter'ı kapmasın
         d.finished.connect(lambda sonuc, d=d: self._guncelleme_yanit(d, bool(sonuc)))
@@ -1119,17 +1124,29 @@ class Uygulama:
         if d is not self._soru:
             return
         self._soru, self._soru_acik = None, False
-        kurulabilir, hep = d.kurulabilir, d.hep
+        kurulabilir, hep, adres = d.kurulabilir, d.hep, d.adres
         d.deleteLater()
-        gunluk.yaz("yanıt:", "kur" if tamam else "sonra")
+        gunluk.yaz("yanıt:", ("kur" if kurulabilir else "indir") if tamam else "sonra")
         if not tamam or self._cikiyor:
             return
-        if not kurulabilir:                              # derlenmiş .exe ya da yeniden kurulum: indirme sayfası açılır
-            QDesktopServices.openUrl(QUrl(guncelle.INDIRME_URL))
+        if not kurulabilir:                              # kurulum programı (ya da sayfası) tarayıcıda açılır;
+            self._adres_ac(adres)                        # kedi kendi dosyalarına dokunmaz
             return
         if hep:
             self.ayarla("guncelleme", "otomatik")
         self._guncelleme_indir(goster=True)
+
+    def _adres_ac(self, adres):
+        """Adresi kullanıcının tarayıcısında açar (kurulum programının indirilmesi için)."""
+        gunluk.yaz("tarayıcıda açılıyor:", adres)
+        if self._deneme["adres"]:                        # (deneme: tarayıcı açılmaz, adres dosyaya yazılır)
+            try:
+                with open(self._deneme["adres"], "w", encoding="utf8") as f:
+                    f.write(adres)
+            except OSError:
+                pass
+            return
+        QDesktopServices.openUrl(QUrl(adres))
 
     def _durum_goster(self, anahtar):
         """Ekranın köşesinde küçük bir bilgi kutusu: "güncelleme indiriliyor / kuruluyor"."""

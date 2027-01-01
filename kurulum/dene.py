@@ -240,16 +240,20 @@ def guncelleme():
 
 
 def sor():
-    """"Önce sor" kipi: "Yeni sürüm var" penceresi açılır, birkaç saniye açık kalır, sonra "Kur" denir.
-    Pencere açıkken kedinin döngüsü çalışmalı (nabız dosyası ilerlemeli), sonra güncelleme kurulmalı."""
+    """"Önce sor" kipi (varsayılan). Kurulu kedi yeni sürümü haber verir ve kurulum programını indirtir; kendi
+    dosyalarını değiştirmez. Pencere birkaç saniye açık kalır (o sırada kedinin döngüsü çalışmalı), sonra "İndir"
+    denir: tarayıcıda kurulum programının adresi açılmalı; arşiv inmemeli, sürüm değişmemeli, kedi yeniden başlamamalı."""
     kapat()
-    dal = eski_surum_yap()
+    eski_surum_yap()
     ayar_yaz(guncelleme="sor")
-    nabiz = KOK / "build" / "nabiz.json"
-    if nabiz.exists():
-        nabiz.unlink()
+    for p in AYAR.glob("kedi*.log"):
+        p.unlink()
+    nabiz, adres = KOK / "build" / "nabiz.json", KOK / "build" / "adres.txt"
+    for p in (nabiz, adres):
+        if p.exists():
+            p.unlink()
     t = time.time()
-    ilk = ac(KURULU, PIXEL_KEDI_DENEME_YANIT="kur", PIXEL_KEDI_DENEME_NABIZ=str(nabiz))
+    ilk = ac(KURULU, PIXEL_KEDI_DENEME_YANIT="kur", PIXEL_KEDI_DENEME_NABIZ=str(nabiz), PIXEL_KEDI_DENEME_ADRES=str(adres))
     acikken, son = [], None
     while time.time() - t < 60:
         time.sleep(.3)
@@ -262,14 +266,27 @@ def sor():
             acikken.append(n["sayac"])
         elif acikken:
             break
+    kayit = lambda: "".join(p.read_text("utf8", errors="replace") for p in sorted(AYAR.glob("kedi*.log")))   # noqa: E731
     if len(acikken) < 2 or acikken[-1] <= acikken[0]:
-        gunluk = AYAR / "kedi.log"
-        yazi = gunluk.read_text("utf8", errors="replace")[-1000:] if gunluk.exists() else ""
         kapat()
-        kal("Sorarak güncelleme", f"pencere açıkken kedinin döngüsü ilerlemedi: örnekler {acikken[:12]}, son nabız {son}\n{yazi}")
-    sure = guncellenmesini_bekle("Sorarak güncelleme", ilk, t)
-    bildir("Sorarak güncelleme", f"pencere açıkken kedi yaşadı (nabız {acikken[0]} -> {acikken[-1]}); \"Kur\"dan sonra depodan ({dal}) "
-                                 f"güncellendi: 0.0.1 -> {surum(KURULU)}, {sure:.0f} sn; yeniden açıldı ve kurulumu onayladı")
+        kal("Sorarak güncelleme", f"pencere açıkken kedinin döngüsü ilerlemedi: örnekler {acikken[:12]}, son nabız {son}\n{kayit()[-1000:]}")
+    time.sleep(20)                                        # "İndir" dendi: bundan sonra hiçbir şey değişmemeli
+    c = KURULU / ".guncelleme"
+    acilan = adres.read_text("utf8") if adres.exists() else ""
+    beklenen = "https://github.com/Venfurtina/pixel-kedi/releases/latest/download/PixelKedi-Kurulum.exe"
+    sorun = [ad for ad, var in (("tarayıcıda kurulum programının adresi açıldı", acilan == beklenen),
+                                ("sürüm değişmedi", surum(KURULU) == "0.0.1"),
+                                ("kedi yeniden başlamadı", ilk.poll() is None and len(surecler()) == 1),
+                                ("hiçbir şey indirilip hazırlanmadı", not c.exists()),
+                                ("kullanıcının dosyası yerinde",
+                                 (KURULU / "benim_dosyam.txt").read_text("utf8") == "kullanıcının dosyası"),
+                                ("kayıtta hata yok", "Traceback" not in kayit() and "ana döngüde hata" not in kayit())) if not var]
+    if sorun:
+        durum = f"açılan adres: {acilan!r}, .guncelleme: {[x.name for x in c.iterdir()] if c.exists() else 'yok'}"
+        kapat()
+        kal("Sorarak güncelleme", "sağlanmayan: " + ", ".join(sorun) + f"\n{durum}\n{kayit()[-1200:]}")
+    bildir("Sorarak güncelleme", f"pencere açıkken kedi yaşadı (nabız {acikken[0]} -> {acikken[-1]}); \"İndir\" denince tarayıcıda "
+                                 "kurulum programının adresi açıldı; kedi kendi dosyalarına dokunmadı, arşiv indirmedi, yeniden başlamadı")
     kapat()
 
 

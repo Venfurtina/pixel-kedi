@@ -22,7 +22,8 @@ def rapor(app):
          f"Çalışma biçimi: {guncelle.kurulum_bicimi()} · {sys.executable}",
          f"Yazı tipi: {yazi.aile() or 'sistem yazı tipi (piksel yazı tipi yüklenemedi)'}",
          f"Güncelleme: kip {app.ayar['guncelleme']} · {app.gun['durum']} · "
-         f"{'kendini kurabilir' if guncelle.KURULABILIR else 'exe: yalnızca bildirir'} · kaynak {guncelle.SAYFA_URL}"
+         f"{'dosyalarını kendisi günceller' if guncelle.kendi_kurar(app.ayar['guncelleme']) else 'yalnızca bildirir, indirtir'} "
+         f"· kaynak {guncelle.SAYFA_URL}"
          + (f" · atlanan sürüm {guncelle.geri_alinan()}" if guncelle.geri_alinan() else ""), ""]
     s.append("EKRANLAR (mantıksal piksel; ölçek = devicePixelRatio)")
     for e in app._ekranlar():

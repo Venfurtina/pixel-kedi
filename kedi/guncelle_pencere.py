@@ -1,7 +1,8 @@
 """Yeni sürüm bulunduğunda açılan küçük piksel pencere ("önce sor" kipinde ya da elle denetlenince).
 
-Kur / Sonra diye sorar; "Bundan sonra sormadan kur" işaretlenirse kip "kendiliğinden" olur.
-Derlenmiş Pixelcat.exe kendini güncelleyemez: orada pencere yalnızca yeni sürümün sayfasını açmayı önerir."""
+ZIP'ten çalışan kopyada Kur / Sonra diye sorar; "Bundan sonra sormadan kur" işaretlenirse kip "kendiliğinden" olur.
+Kurulum programıyla kurulan kedide (varsayılan kipte) İndir / Sonra diye sorar: kurulum programı tarayıcıda iner,
+kullanıcı çalıştırır; kedi kendi dosyalarına dokunmaz. Derlenmiş Pixelcat.exe'de yalnızca sayfayı açmayı önerir."""
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QGuiApplication, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
@@ -14,19 +15,24 @@ EN = 380
 
 class GuncellemePenceresi(PikselPencere):
     def __init__(self, bilgi, sprite, kurulabilir=None, yeniden_kurulum=False):
-        """bilgi: yeni sürümün bilgisi (guncelle.denetle). sprite: simgeler için. Sonuç: exec() ve `hep`.
-        yeniden_kurulum: bu sürüm kendiliğinden kurulamıyor; yeni kurulum programının sayfası önerilir."""
+        """bilgi: yeni sürümün bilgisi (guncelle.denetle). sprite: simgeler için. Sonuç: finished işareti ve `hep`.
+        kurulabilir: "Kur" denince sürüm kendiliğinden kurulur (dosyalar değiştirilir). Değilse pencere yalnızca
+        indirmeyi önerir: kurulu kedide kurulum programını ("İndir"), tek dosyalık .exe'de sayfasını.
+        yeniden_kurulum: bu sürüm kendiliğinden kurulamıyor; yeni kurulum programı önerilir."""
         T = dil.t
         super().__init__(T("guncelleme_var"))
         self.kurulabilir = (guncelle.KURULABILIR if kurulabilir is None else kurulabilir) and not yeniden_kurulum
+        self.kurulumla = not self.kurulabilir and guncelle.kurulum_bicimi() == "kurulum"      # kurulum programıyla güncellenir
+        self.adres = guncelle.indirme_adresi()           # kendiliğinden kurulmuyorsa "İndir / Sayfayı aç" bunu açar
         g = self.govde
         g.addWidget(etiket(f"Pixel Kedi {bilgi['surum']}"))
         g.addWidget(etiket(T("guncelleme_simdiki").format(SURUM), SOLUK))
         aciklama = bilgi.get("notlar", {}).get(dil.secili()) or bilgi.get("notlar", {}).get("en") or ""
-        if not self.kurulabilir:
-            aciklama = T("guncelleme_kurulum" if yeniden_kurulum else "guncelleme_exe")
-        if aciklama:
+        if aciklama and (self.kurulabilir or self.kurulumla):
             g.addWidget(etiket(aciklama, SOLUK, sar=True))
+        if not self.kurulabilir:                         # nasıl kurulacağı
+            g.addWidget(etiket(T("guncelleme_kurulum" if yeniden_kurulum else
+                                 "guncelleme_kurulumla" if self.kurulumla else "guncelleme_exe"), SOLUK, sar=True))
         self.onay = PikselOnay(T("guncelleme_hep"), sprite.ikon("ik_tamam", 1))
         if self.kurulabilir:
             g.addSpacing(4)
@@ -34,10 +40,10 @@ class GuncellemePenceresi(PikselPencere):
         g.addSpacing(4)
         alt = QHBoxLayout()
         alt.setSpacing(10)
-        self.kur = PikselDugme(T("guncelleme_kur" if self.kurulabilir else "guncelleme_sayfa"), "ana",
-                               sprite.ikon("ik_tamam", 2), pay=(16, 6))
-        self.sonra = PikselDugme(T("guncelleme_sonra" if self.kurulabilir else "guncelleme_kapat"), "ikincil",
-                                 sprite.ikon("ik_vazgec", 2), pay=(14, 6))
+        kur = "guncelleme_kur" if self.kurulabilir else "guncelleme_indir" if self.kurulumla else "guncelleme_sayfa"
+        sonra = "guncelleme_sonra" if self.kurulabilir or self.kurulumla else "guncelleme_kapat"
+        self.kur = PikselDugme(T(kur), "ana", sprite.ikon("ik_tamam", 2), pay=(16, 6))
+        self.sonra = PikselDugme(T(sonra), "ikincil", sprite.ikon("ik_vazgec", 2), pay=(14, 6))
         self.kur.clicked.connect(self.accept)
         self.sonra.clicked.connect(self.reject)
         alt.addWidget(self.kur, 1)

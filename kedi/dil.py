@@ -57,6 +57,13 @@ _METIN = {
     "guncelleme_kurulum": ("Bu sürüm yeniden kurulum gerektiriyor. Yeni kurulum programını sayfasından indirebilirsin.",
                            "This version needs a fresh install. You can download the new installer from its page.",
                            "Diese Version erfordert eine Neuinstallation. Das neue Installationsprogramm gibt es auf der Seite."),
+    "guncelleme_kurulumla": ("Yeni sürüm kurulum programıyla kurulur: İndir'e bas, inen dosyayı çalıştır. "
+                             "XP ve ayarların kalır.",
+                             "The new version comes as an installer: press Download and run the downloaded file. "
+                             "Your XP and settings stay.",
+                             "Die neue Version kommt als Installationsprogramm: Herunterladen klicken und die Datei "
+                             "ausführen. XP und Einstellungen bleiben."),
+    "guncelleme_indir": ("İndir",            "Download",            "Herunterladen"),
     "guncelleme_sayfa": ("Sayfayı aç",       "Open page",           "Seite öffnen"),
     "guncelleme_kapat": ("Kapat",            "Close",               "Schließen"),
     "avatar":        ("Avatar",              "Avatar",              "Avatar"),

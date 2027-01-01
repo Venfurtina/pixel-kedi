@@ -432,11 +432,62 @@ def test_kurulum_bicimi_ve_yeniden_kurulum(uygulama, tmp_path):
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: acilan.append(url.toString()) or True)
     u.gun["sonraki"] = 0.
     assert _isle(u, qapp, lambda: len(acilan) == 1), u.gun["durum"]
-    assert gorulen == [("Sayfayı aç", False)] and acilan == [guncelle.INDIRME_URL]
+    assert gorulen == [("İndir", False)] and acilan == [guncelle.KURULUM_URL]     # kurulu kedi: kurulum programının kendisi
     assert guncelle.INDIRME_URL == "https://github.com/Venfurtina/pixel-kedi/releases/latest"
+    assert guncelle.KURULUM_URL == guncelle.INDIRME_URL + "/download/PixelKedi-Kurulum.exe"
     assert agac(kok) == once and olay["yeniden"] == 0 and "yeniden kurulum" in u.gun["durum"]
     u.gun["sonraki"] = 0.                                # aynı çalışmada bir daha sorulmaz
     assert not _isle(u, qapp, lambda: len(gorulen) > 1, 1.5)
+
+
+def test_kurulu_kedi_kendi_dosyalarini_degistirmez(uygulama):
+    """Kurulum programıyla kurulan kedi varsayılan kipte ("önce sor") yeni sürümü yalnızca haber verir ve kurulum
+    programını indirtir: arşiv indirmez, kendi dosyalarını değiştirmez, kendini yeniden başlatmaz. (Bir programın
+    internetten kod indirip kendi dosyalarını değiştirmesini davranışa bakan antivirüsler engelleyebiliyor.)
+    "Kendiliğinden kur" kipi bilerek seçilirse dosya düzeyinde güncelleme yine yapılır."""
+    from PySide6.QtGui import QDesktopServices
+    u, kok, olay, monkeypatch, qapp = uygulama
+    assert guncelle.kurulum_bicimi() == "kaynak"         # ZIP'ten çalışan kopya: her kipte kendini kurar
+    assert [guncelle.kendi_kurar(k) for k in guncelle.KIPLER] == [True, True, True]
+    assert guncelle.indirme_adresi() == guncelle.INDIRME_URL
+    (kok / "runtime").mkdir()
+    (kok / "runtime" / "pythonw.exe").write_bytes(b"gomulu python")
+    assert guncelle.kurulum_bicimi() == "kurulum"        # kurulu kedi: yalnızca "kendiliğinden kur" kipinde
+    assert [guncelle.kendi_kurar(k) for k in ("otomatik", "sor", "kapali")] == [True, False, False]
+    assert guncelle.indirme_adresi() == guncelle.KURULUM_URL
+    once = agac(kok)
+    monkeypatch.setattr(guncelle, "indir", sahte_indir(bilgi_bayt(YENI, "1.1.0"), arsiv(YENI, "1.1.0"), olay["istek"]))
+    gorulen, acilan, yanit = [], [], [0]
+    sahte_pencere(monkeypatch, gorulen, lambda: yanit[0],
+                  lambda p: (p.kur.text(), p.sonra.text(), p.kurulabilir, p.kurulumla, p.onay.isVisibleTo(p), p.adres))
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: acilan.append(url.toString()) or True)
+    assert u.ayar["guncelleme"] == "sor"
+    u.gun["sonraki"] = 0.
+    assert _isle(u, qapp, lambda: len(gorulen) == 1), u.gun["durum"]
+    # pencere: İndir / Sonra; "bundan sonra sormadan kur" kutusu yok
+    assert gorulen[0] == ("İndir", "Sonra", False, True, False, guncelle.KURULUM_URL)
+    assert acilan == [] and olay["istek"] == [guncelle.BILGI_URL]                 # "Sonra": hiçbir şey olmaz
+    yanit[0] = 1                                         # menüden yeniden: bu kez "İndir"
+    u.guncelleme_sor()
+    assert _isle(u, qapp, lambda: len(acilan) == 1), u.gun["durum"]
+    assert acilan == [guncelle.KURULUM_URL]              # tarayıcıda kurulum programı açıldı
+    assert not _isle(u, qapp, lambda: olay["yeniden"] > 0 or len(olay["istek"]) > 1, 1.5)
+    assert olay["istek"] == [guncelle.BILGI_URL]         # arşiv indirilmedi
+    assert agac(kok) == once and not (kok / kurtar.CALISMA).exists()              # hiçbir dosyaya dokunulmadı
+    assert not u._cikiyor and not u._kuruluyor and not any(k.bitti for k in u.kediler)
+    assert u._durum_kutusu is None                       # "indiriliyor / kuruluyor" kutusu da çıkmadı
+    # deneme düzeneği: adres tarayıcı yerine dosyaya yazılabilir (derleme makinesindeki deneme bunu kullanır)
+    u._deneme["adres"] = str(kok.parent / "adres.txt")
+    u._adres_ac("https://ornek.invalid/x")
+    assert (kok.parent / "adres.txt").read_text("utf8") == "https://ornek.invalid/x" and len(acilan) == 1
+    u._deneme["adres"] = ""
+    # bilerek "kendiliğinden kur" seçilirse dosya düzeyinde güncelleme yapılır
+    u.ayarla("guncelleme", "otomatik")
+    u.gun["sonraki"] = 0.
+    assert _isle(u, qapp, lambda: olay["yeniden"] == 1, 8.), u.gun["durum"]
+    assert guncelle.ARSIV_URL in olay["istek"]
+    beklenen = {**YENI, **KULLANICI, "surum.json": bilgi_bayt(YENI, "1.1.0"), "runtime/pythonw.exe": b"gomulu python"}
+    assert agac(kok) == beklenen
 
 
 def test_simge_degisince_kisayollar_yenilenir(uygulama):

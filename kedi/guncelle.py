@@ -38,6 +38,7 @@ BILGI_URL = f"https://raw.githubusercontent.com/{SAHIP}/{DEPO}/{DAL}/surum.json"
 ARSIV_URL = f"https://codeload.github.com/{SAHIP}/{DEPO}/zip/refs/heads/{DAL}"
 SAYFA_URL = f"https://github.com/{SAHIP}/{DEPO}"
 INDIRME_URL = f"{SAYFA_URL}/releases/latest"          # kurulum programının indirildiği sayfa
+KURULUM_URL = f"{INDIRME_URL}/download/PixelKedi-Kurulum.exe"        # kurulum programının kendisi (doğrudan indirme)
 IZINLI = ("https://raw.githubusercontent.com/", "https://codeload.github.com/")      # başka hiçbir yere bağlanılmaz
 KOK = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 KURULABILIR = not getattr(sys, "frozen", False)       # derlenmiş .exe kendi dosyalarını değiştiremez
@@ -49,6 +50,26 @@ def kurulum_bicimi():
     if getattr(sys, "frozen", False):
         return "exe"
     return "kurulum" if (KOK / "runtime" / "pythonw.exe").is_file() else "kaynak"
+
+
+def kendi_kurar(kip):
+    """Bu kurulum, bu kipte yeni sürümü kendi dosyalarını değiştirerek kurar mı?
+
+    Kurulum programıyla kurulan kedi varsayılan kipte ("önce sor") kendi dosyalarına dokunmaz: yeni sürümü
+    haber verir, kurulum programını indirtir. Bir programın internetten kod indirip kendi dosyalarını
+    değiştirmesi ve yeniden başlaması, zararlı yazılımların da yaptığı bir şeydir; davranışa bakan
+    antivirüsler (Bitdefender'da yaşandı) bunu engelleyebilir. "Kendiliğinden kur" kipi bilerek seçilirse
+    dosya düzeyinde güncelleme yine yapılır. ZIP'ten çalışan kopyanın kurulum programı yoktur: o hep kendini kurar."""
+    if not KURULABILIR:
+        return False
+    return kip == "otomatik" if kurulum_bicimi() == "kurulum" else True
+
+
+def indirme_adresi():
+    """Yeni sürüm kendiliğinden kurulmuyorsa açılacak adres: kurulu kedide kurulum programının kendisi, değilse sayfası."""
+    return KURULUM_URL if kurulum_bicimi() == "kurulum" else INDIRME_URL
+
+
 KIPLER = ("otomatik", "sor", "kapali")
 BILGI = "surum.json"
 HAZIR = "hazir"

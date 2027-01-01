@@ -1,5 +1,5 @@
 {
- "tr": "Önemli düzeltme: kedi bir pencerenin üstüne çıkınca donuyordu. Ayrıca kurulamayan güncelleme artık yinelenip durmaz.",
- "en": "Important fix: the cat froze when it climbed onto a window. Also, an update that can't install no longer keeps retrying.",
- "de": "Wichtiger Fix: Die Katze fror ein, sobald sie auf ein Fenster kletterte. Fehlgeschlagene Updates wiederholen sich nicht mehr."
+ "tr": "Kurulu kedi artık kendi dosyalarını değiştirmez: yeni sürümü haber verir, kurulum programını indirtir (antivirüs engeline karşı).",
+ "en": "The installed cat no longer rewrites its own files: it announces new versions and downloads the installer (for antivirus).",
+ "de": "Die installierte Katze ändert ihre Dateien nicht mehr selbst: Sie meldet neue Versionen und lädt das Installationsprogramm."
 }
