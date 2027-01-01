@@ -856,13 +856,14 @@ def _agac_ozeti():
 
 
 def kaos():
-    """"Kendiliğinden kur" kipinde güncelleme sürerken kedi rastgele bir anda zorla kapatılır (elektrik kesintisi,
-    antivirüsün süreci sonlandırması). Sonraki açılışta kurulum TUTARLI olmalı: ya hiç değişmemiş (eski sürüm)
-    ya da tümüyle yenilenmiş; asla karışık değil. Kedi de açılıp sorunsuz çalışmalı."""
+    """"Kendiliğinden kur" kipinde güncelleme sürerken kedi zorla kapatılır (elektrik kesintisi, antivirüsün süreci
+    sonlandırması). Sonraki açılışta kurulum TUTARLI olmalı: ya hiç değişmemiş (eski sürüm) ya da tümüyle yenilenmiş;
+    asla karışık değil. Kedi de açılıp sorunsuz çalışmalı. Kapatma, güncellemenin her aşamasına bilerek denk getirilir:
+    dosyalar hazırlanırken, yerine konurken ve kurulduktan hemen sonra (yeni sürüm kendini onaylamadan)."""
     import random
     r = random.Random(5)
     sonuclar = []
-    for tur in range(4):
+    for tur, asama in enumerate(("hazırlanırken", "yerine konurken", "yerine konurken", "yerine konurken", "kurulduktan sonra")):
         kapat()
         eski_surum_yap()
         ayar_yaz(guncelleme="otomatik", kendi_kur_onay=True)
@@ -871,10 +872,21 @@ def kaos():
         once = _agac_ozeti()
         c = KURULU / ".guncelleme"
         t = time.time()
-        ac(KURULU, PIXEL_KEDI_DENEME_YAVAS=str(r.choice([0, 1, 2])))
-        while time.time() - t < 90 and not (c / "hazir").exists():      # indirme başladı (dosyalar hazırlanıyor)
-            time.sleep(.05)
-        time.sleep(r.uniform(0., 4.5))                    # rastgele bir an: hazırlanırken, yerine konurken ya da yeniden başlarken
+        ac(KURULU, PIXEL_KEDI_DENEME_YAVAS="1")           # dosyalar yerine konmadan önce (kilit tutulurken) 1 sn bekler
+        if asama == "hazırlanırken":
+            while time.time() - t < 120 and not (c / "hazir").exists():
+                time.sleep(.05)
+            time.sleep(r.uniform(0., 2.5))
+        elif asama == "yerine konurken":
+            while time.time() - t < 120 and not ((c / "kilit").exists() and kilit_tutuluyor(c / "kilit")):
+                time.sleep(.03)
+            time.sleep(1. + r.uniform(0., .9))            # 1 sn'lik beklemeden hemen sonra: dosyalar değişirken
+        else:
+            while time.time() - t < 120 and not (c / "deneme.json").exists():
+                time.sleep(.05)
+            time.sleep(r.uniform(0., 2.5))                # kuruldu; yeni sürüm açılıyor ama henüz kendini onaylamadı
+        basladi = (c / "hazir").exists() or (c / "islem.json").exists() or (c / "deneme.json").exists()
+        calisma = sorted(q.name for q in c.iterdir()) if c.exists() else []
         kapat()                                           # zorla sonlandır
         ayar_yaz(guncelleme="kapali")                     # (sonraki açılış yeniden güncellemeye kalkmasın: durum sabit kalsın)
         nabiz = KOK / "build" / "nabiz.json"
@@ -892,18 +904,18 @@ def kaos():
         eski_tam = sonra == once
         kayit = "".join(q.read_text("utf8", errors="replace") for q in sorted(AYAR.glob("kedi*.log")))
         durum = "yeni sürüm (tümüyle)" if yeni_tam else "eski sürüm (hiç değişmemiş)" if eski_tam else "KARIŞIK"
-        sonuclar.append(f"{tur + 1}: {durum}")
-        if not (yeni_tam or eski_tam) or p.poll() is not None or len(surecler()) != 1 or n.get("sayac", 0) < 10 \
+        sonuclar.append(f"{tur + 1} ({asama}; o an çalışma klasöründe {', '.join(calisma) or 'hiçbir şey'}): {durum}")
+        if not basladi or not (yeni_tam or eski_tam) or p.poll() is not None or len(surecler()) != 1 or n.get("sayac", 0) < 10 \
                 or n.get("hata") != 0 or "hata (art arda" in kayit or "Traceback" in kayit \
                 or (c / "islem.json").exists() or (c / "deneme.json").exists():
             farkli = sorted(y for y in set(once) | set(sonra) if once.get(y) != sonra.get(y))[:12]
             kapat()
-            kal("Rastgele kapatma", f"{tur + 1}. turda kurulum tutarsız ya da kedi açılmadı: {durum}, süreç {len(surecler())}, "
-                f"nabız {n}, değişen dosyalar {farkli}\n{kayit[-1500:]}")
+            kal("Rastgele kapatma", f"{tur + 1}. turda ({asama}) kurulum tutarsız ya da kedi açılmadı: {durum}, güncelleme başladı mı: "
+                f"{basladi}, süreç {len(surecler())}, nabız {n}, değişen dosyalar {farkli}\n{kayit[-1500:]}")
         if (KURULU / "benim_dosyam.txt").read_text("utf8") != "kullanıcının dosyası":
             kal("Rastgele kapatma", "kullanıcının dosyası bozuldu")
-    bildir("Rastgele kapatma", "güncelleme 4 kez rastgele bir anda zorla kapatıldı; her seferinde sonraki açılışta kurulum "
-                               "tutarlıydı ve kedi sorunsuz çalıştı: " + "; ".join(sonuclar))
+    bildir("Rastgele kapatma", "güncelleme 5 kez, her aşamasında zorla kapatıldı; her seferinde sonraki açılışta kurulum tutarlıydı "
+                               "ve kedi sorunsuz çalıştı · " + " · ".join(sonuclar))
     kapat()
 
 
@@ -1121,7 +1133,7 @@ def test():
     bildir("Testler (Windows)", satirlar[-1])
 
 
-SURE_SINIRI = {"test": 900, "paket": 900, "yukseltme": 720, "uzun": 420, "kaos": 600, "antivirus": 1200, "antivirus_ac": 900,
+SURE_SINIRI = {"test": 900, "paket": 900, "yukseltme": 720, "uzun": 420, "kaos": 840, "antivirus": 1200, "antivirus_ac": 900,
                "davranis": 440, "telas": 400, "guncelleme": 400, "kurulum": 400}       # ötekiler: 300 sn
 
 
