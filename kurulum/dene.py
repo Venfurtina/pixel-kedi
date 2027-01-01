@@ -200,7 +200,8 @@ def kurulum():
                                 ("kısayol pythonw.exe'yi açıyor", f"runtime\\{BASLATICI}|".lower() in hedef.lower() and "pixel_kedi.py" in hedef),
                                 ("açılış kaydı pythonw.exe'yi açıyor", f"runtime\\{BASLATICI}".lower() in acilis_kaydi().lower()),
                                 ("adı değiştirilmiş kopya yok", not (KURULU / "runtime" / ESKI_BASLATICI).exists()),
-                                ("ZIP'ten çalıştırma dosyaları kurulmadı", not list(KURULU.glob("*.bat"))),
+                                ("ZIP'ten çalıştırma dosyaları kurulmadı",
+                                 not list(KURULU.glob("*.bat")) and not (KURULU / "baslat.sh").exists()),
                                 ("konsollu python.exe kurulmadı", not (KURULU / "runtime" / "python.exe").exists()),
                                 ("deneme kancaları kurulmadı", not any((KURULU / "kedi" / ad).exists() for ad in KANCALAR)),
                                 ("derlenmiş dosyalar kurulumla geldi",
@@ -291,7 +292,7 @@ def guncelleme():
     """Kurulu kedi, depodaki sürümden eski görünecek şekilde değiştirilir ve kendi hâline bırakılır ("kendiliğinden")."""
     kapat()
     dal = eski_surum_yap()
-    ayar_yaz(guncelleme="otomatik")
+    ayar_yaz(guncelleme="otomatik", kendi_kur_onay=True)
     t = time.time()
     ilk = ac(KURULU)
     sure = guncellenmesini_bekle("Güncelleme denemesi", ilk, t)
@@ -372,9 +373,9 @@ def cift():
         kal("Çift açılış", f"ikinci açılıştan sonra tek kedi kalmadı: {durum}\n{hata_yazisi(KURULU)}")
     kapat()
     a = ac(KURULU, PIXEL_KEDI_DENEME_TAKIL="5")           # 5 sn sonra yanıt vermez olur
-    time.sleep(10)
+    time.sleep(15)                                        # (bekçi 6 sn sonra kayda yazar; 20 sn'den önce yeniden açılır)
     t = time.time()
-    b = ac(KURULU)
+    b = ac(KURULU, PIXEL_KEDI_DENEME_NABIZ=str(KOK / "build" / "nabiz.json"))
     while time.time() - t < 25 and a.poll() is None:
         time.sleep(.3)
     devir2 = time.time() - t
@@ -385,9 +386,9 @@ def cift():
         kal("Çift açılış", f"takılmış kedinin yerine yenisi geçemedi: {durum}\n{hata_yazisi(KURULU)}")
     # takılan kedi iz bıraktı mı: bekçi, ana döngünün durduğunu ve o an ne yapıldığını kayda yazmış olmalı
     kayit = "".join(p.read_text("utf8", errors="replace") for p in sorted(AYAR.glob("kedi*.log")))
-    if "ANA DÖNGÜ YANIT VERMİYOR" not in kayit or "_yokla" not in kayit:
+    if "ANA DÖNGÜ YANIT VERMİYOR" not in kayit or "_yokla" not in kayit or "bekçi kapatıyor" not in kayit:
         kapat()
-        kal("Çift açılış", f"takılan kedi kayda iz bırakmadı:\n{kayit[-1200:]}")
+        kal("Çift açılış", f"takılan kedi kayda iz bırakmadı ya da kendisi çekilmedi:\n{kayit[-1500:]}")
     # kurulum programının kullandığı "--kapat": açık kediyi kapatır, yenisini açmaz
     t = time.time()
     k = subprocess.run([str(KURULU / "runtime" / BASLATICI), str(KURULU / "pixel_kedi.py"), "--kapat"], cwd=str(KURULU), timeout=40)
@@ -397,8 +398,8 @@ def cift():
         durum = f"komut {k.returncode}, kedi {'açık' if b.poll() is None else 'kapandı'}, süreç {len(surecler())}"
         kapat()
         kal("Çift açılış", f"--kapat açık kediyi kapatmadı: {durum}")
-    bildir("Çift açılış", f"ikinci kez açılan kedi eskisinin yerini aldı ({devir:.1f} sn); takılmış kedi sonlandırıldı ve yenisi açıldı "
-                          f"({devir2:.1f} sn), takılma kayda geçti; ikisinde de ekranda tek kedi kaldı; --kapat açık kediyi "
+    bildir("Çift açılış", f"ikinci kez açılan kedi eskisinin yerini aldı ({devir:.1f} sn); takılmış kedi, yenisi açılınca kendisi "
+                          f"çekildi ({devir2:.1f} sn; zorla sonlandırma gerekmedi), takılma kayda geçti; tek kedi kaldı; --kapat açık kediyi "
                           f"{kapanis:.1f} sn'de kapattı")
     kapat()
 
@@ -482,14 +483,29 @@ def antivirus_ac():
         except Exception as e:                            # (zaman aşımı gibi)
             kod, cikti = -1, repr(e)
         sonuc.append(f"{komut.split(' ')[0]}: {'tamam' if kod == 0 and not cikti else 'OLMADI ' + cikti[:160]}")
-    kod, durum = ps(DEFENDER_DURUM)
+    durum, bekleme = "", time.time()
+    while time.time() - bekleme < 150:                    # hizmetin açılması biraz sürer: hazır olana kadar beklenir
+        kod, durum = ps(DEFENDER_DURUM)
+        parca = durum.split("|")
+        if kod == 0 and len(parca) >= 7 and parca[2] == "True" and parca[3] == "True":
+            break
+        time.sleep(5)
+    if "True|True|True|True" not in durum:                # hâlâ kapalı: bir kez daha açmayı dene
+        ps(adimlar[0], 300)
+        time.sleep(10)
+        kod, durum = ps(DEFENDER_DURUM)
+    if durum.count("|") >= 6 and not durum.split("|")[5]:
+        ps("Update-MpSignature", 600)
+        kod, durum = ps(DEFENDER_DURUM)
     _, haric = ps("(Get-MpPreference).ExclusionPath -join ';'")
+    if durum.count("|") < 6:
+        durum = "?|?|?|?|?|?|?"
     (KOK / "build").mkdir(exist_ok=True)
     (KOK / "build" / "antivirus.json").write_text(json.dumps(dict(durum=durum, baslangic=time.time())), "utf8")
     parca = (durum.split("|") + ["?"] * 7)[:7]
-    bildir("Antivirüs", f"Microsoft Defender: hizmet {parca[0]}, antivirüs {parca[1]}, gerçek zamanlı koruma {parca[2]}, davranış "
-                        f"izleme {parca[3]}, indirilenlerin taranması {parca[4]}, imza {parca[5]} ({parca[6]}); tarama dışı yollar: "
-                        f"{haric or 'yok'} · " + "; ".join(sonuc))
+    bildir("Antivirüs", f"Microsoft Defender açıldı: hizmet {parca[0]}, antivirüs {parca[1]}, gerçek zamanlı koruma {parca[2]}, "
+                        f"davranış izleme {parca[3]}, indirilenlerin taranması {parca[4]}, imza {parca[5]} ({parca[6]}); tarama dışı "
+                        f"yollar: {haric[:120] or 'yok'} · " + "; ".join(x[:90] for x in sonuc))
 
 
 def antivirus():
@@ -498,6 +514,10 @@ def antivirus():
     kod, durum = ps(DEFENDER_DURUM)
     parca = (durum.split("|") + ["?"] * 7)[:7]
     acik = parca[1] == "True" and parca[2] == "True"
+    try:
+        bastan = json.loads((KOK / "build" / "antivirus.json").read_text("utf8"))["durum"].split("|")[2] == "True"
+    except (OSError, ValueError, KeyError, IndexError):
+        bastan = False
     mp = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Windows Defender" / "MpCmdRun.exe"
     taramalar = []
     for ad, hedef in (("kurulum dosyası", KURULUM), ("kurulu klasör", KURULU), ("paket", PAKET)):
@@ -517,7 +537,9 @@ def antivirus():
             f"(programımızla ilgili {len(bizimle)})")
     if kotu or bizimle:
         kal("Antivirüs", ozet + f"\n{yakalanan[:1200]}\n{adlar[:600]}")
-    bildir("Antivirüs", ozet + ("" if acik else " · UYARI: gerçek zamanlı koruma açılamadı; yalnızca dosya taraması yapıldı"))
+    bildir("Antivirüs", ozet + (" · koruma denemelerin başından beri açıktı" if acik and bastan else
+                                 " · koruma denemeler sürerken açıldı" if acik else
+                                 " · UYARI: gerçek zamanlı koruma açılamadı; yalnızca dosya taraması yapıldı"))
 
 
 SYSMON_AYAR = """<Sysmon schemaversion="4.50">
@@ -656,7 +678,9 @@ def davranis():
                                 ("program klasörüne hiçbir şey yazılmadı", not o["programa_yazilan"]),
                                 ("hiçbir süreç başlatılmadı", not o["surec"]),
                                 ("kayıt defterine yazılmadı", not o["kayit"]),
-                                ("yalnızca sürüm bilgisinin adresine bağlanıldı", o["ag"] == ["raw.githubusercontent.com"]),
+                                ("yalnızca sürüm bilgisinin adresine bağlanıldı",
+                                 {h for h in o["ag"] if not re.fullmatch(r"[0-9a-fA-F.:]+", h)} == {"raw.githubusercontent.com"}
+                                 and len(o["ag"]) <= 3),
                                 ("ayar klasörü dışında dosya yazılmadı", not o["baska_yere_yazilan"]),
                                 ("tarayıcıda yalnızca kurulum programının adresi açıldı", o["adres"] == [beklenen_adres]),
                                 ("program klasöründe çalışma klasörü oluşmadı", not (KURULU / ".guncelleme").exists()),
@@ -669,7 +693,7 @@ def davranis():
                            f"{len(o['ayara_yazilan'])} dosya ({', '.join(sorted(Path(y).name for y in o['ayara_yazilan']))}), "
                            "tarayıcıda açılan: kurulum programının adresi")
     # karşılaştırma için: "kendiliğinden kur" kipi (bilerek seçilir) dışarıdan nasıl görünüyor? (kural yok, yalnızca not)
-    ayar_yaz(guncelleme="otomatik")
+    ayar_yaz(guncelleme="otomatik", kendi_kur_onay=True)
     iz.unlink()
     t = time.time()
     ilk = ac(KURULU, PIXEL_KEDI_DENEME_IZ=str(iz))
@@ -834,7 +858,7 @@ def kaos():
     for tur in range(4):
         kapat()
         eski_surum_yap()
-        ayar_yaz(guncelleme="otomatik")
+        ayar_yaz(guncelleme="otomatik", kendi_kur_onay=True)
         for p in AYAR.glob("kedi*.log"):
             p.unlink()
         once = _agac_ozeti()
@@ -881,7 +905,7 @@ def engel():
     sürümle bir kez geri gelmeli; sonra kendiliğinden yeniden denememeli (sürekli kaybolup gelmemeli)."""
     kapat()
     dal = eski_surum_yap()
-    ayar_yaz(guncelleme="otomatik")
+    ayar_yaz(guncelleme="otomatik", kendi_kur_onay=True)
     for p in AYAR.glob("kedi*.log"):
         p.unlink()
     c = KURULU / ".guncelleme"
@@ -937,7 +961,7 @@ def telas():
     kedi iki kez daha açılır. Kurulum bozulmamalı, geri alınmamalı; sonunda yeni sürümle tek kedi kalmalı."""
     kapat()
     dal = eski_surum_yap()
-    ayar_yaz(guncelleme="otomatik")
+    ayar_yaz(guncelleme="otomatik", kendi_kur_onay=True)
     for p in AYAR.glob("kedi*.log"):
         p.unlink()
     c = KURULU / ".guncelleme"
@@ -1039,7 +1063,7 @@ def yukseltme():
 
 
 UYGULAMANIN = ("kedi", "assets", "runtime", ".guncelleme", "__pycache__", "pixel_kedi.py", "surum.json", "requirements.txt",
-               "baslat.bat", "exe_yap.bat", "deneme_modu.bat", "unins000.exe", "unins000.dat")
+               "baslat.bat", "baslat.sh", "exe_yap.bat", "deneme_modu.bat", "hata_goster.bat", "unins000.exe", "unins000.dat")
 
 
 def kaldir():

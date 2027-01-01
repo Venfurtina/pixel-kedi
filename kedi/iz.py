@@ -84,6 +84,8 @@ def _kanca(olay, arg):
             _kaydet("surec", [_metin(a) for a in arg])
         elif olay == "pixelkedi.adres":
             _kaydet("adres", _metin(arg[0]))
+        elif olay == "pixelkedi.ag":                     # (Windows'un kendi ağ katmanıyla yapılan bağlantı)
+            _kaydet("ag", f"{_metin(arg[0])}:{_metin(arg[1])}")
         elif olay == "socket.connect":
             adres = arg[1]
             _kaydet("ag", f"{adres[0]}:{adres[1]}" if isinstance(adres, tuple) and len(adres) >= 2 else _metin(adres))

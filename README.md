@@ -401,6 +401,11 @@ Kedinin donması kabul edilebilir bir şey değildir; bunun için üç katman va
   saniyede o an programın ne yaptığını kayda yazar, yirmi saniyede yerine yeni bir kedi başlatır ve
   kilitlenen kopya kendisi kapanır. Bilgisayarın uykuya dalması kilitlenme sayılmaz.
 
+Hata vermeden oluşan sıkışmalar da (kedi aynı davranışta sonsuza kadar kalır; kayıtta hiçbir şey görünmez)
+ayrıca avlanır ve testle sabitlenir: oyuncak varken ikinci oyuncağın atılması, oyuncak varken kedinin gizlenmesi,
+kapanış animasyonu sırasında tıklanması, ekran küçülünce kabın dışarıda kalması, tutulurken pencerenin
+gizlenmesi, halka menünün açık unutulması (`testler/test_uygulama.py`).
+
 Her sürüm yayınlanmadan önce GitHub'ın Windows makinesinde şunlar gerçekten yapılır
 (`kurulum/dene.py`); biri kalırsa sürüm yayınlanmaz:
 

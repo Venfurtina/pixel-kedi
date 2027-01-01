@@ -95,7 +95,8 @@ def test_sihirbaz_betigi():
     for ad in ("kedi", "assets", "runtime", ".guncelleme", "__pycache__"):
         assert rf'Type: filesandordirs; Name: "{{app}}\{ad}"' in kur_sil, ad
     # ZIP'ten çalıştırma dosyaları ve konsollu python.exe kurulmaz
-    assert r'Excludes: "\baslat.bat,\exe_yap.bat,\deneme_modu.bat,\runtime\python.exe"' in iss
+    assert 'Excludes: "' + chr(92) + '*.bat,' + chr(92) + 'baslat.sh,' + chr(92) + 'runtime' + chr(92) + 'python.exe"' in iss
+    assert sorted(x.name for x in KOK.glob("*.bat")) == ["baslat.bat", "deneme_modu.bat", "exe_yap.bat", "hata_goster.bat"]
     # kaldırma yalnızca uygulamanın kendi alt klasörlerini ve dosyalarını siler; klasörün tamamını körlemesine silmez
     kaldir_sil = iss.split("[UninstallDelete]", 1)[1].split("[Code]", 1)[0]
     assert r'Name: "{app}"' in kaldir_sil and r'Type: filesandordirs; Name: "{app}"' not in kaldir_sil

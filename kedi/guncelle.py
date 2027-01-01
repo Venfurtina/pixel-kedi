@@ -142,10 +142,88 @@ def ssl_baglami():
     return _ssl_baglami
 
 
-def indir(url, en_cok, sure=20.):
-    """İzinli bir adresten en çok `en_cok` bayt indirir."""
-    if not url.startswith(IZINLI):
+SON_YOL = ""             # son indirmenin hangi ağ katmanıyla yapıldığı: "winhttp" ya da "urllib" (tanılama için)
+
+
+def _winhttp_indir(url, en_cok, sure):
+    """Windows'un kendi ağ katmanıyla (WinHTTP) indirir. Python'un güvenli bağlantı kitaplığı kullanılmaz: o,
+    sertifika depolarını okurken öbür iş parçacıklarını (kedinin döngüsünü) bekletir; WinHTTP çağrıları bekletmez.
+    Sertifikayı Windows doğrular (sistemin sertifika deposu ve vekil sunucu ayarlarıyla)."""
+    import ctypes
+    from ctypes import wintypes
+    from urllib.parse import urlsplit
+    p = urlsplit(url)
+    if p.scheme != "https" or not p.hostname:
         raise GuncellemeHatasi("izinli olmayan adres")
+    w = ctypes.WinDLL("winhttp", use_last_error=True)
+    H, D = ctypes.c_void_p, wintypes.DWORD
+    w.WinHttpOpen.restype, w.WinHttpOpen.argtypes = H, [wintypes.LPCWSTR, D, wintypes.LPCWSTR, wintypes.LPCWSTR, D]
+    w.WinHttpConnect.restype, w.WinHttpConnect.argtypes = H, [H, wintypes.LPCWSTR, wintypes.WORD, D]
+    w.WinHttpOpenRequest.restype = H
+    w.WinHttpOpenRequest.argtypes = [H, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_void_p, D]
+    w.WinHttpSendRequest.restype = wintypes.BOOL
+    w.WinHttpSendRequest.argtypes = [H, wintypes.LPCWSTR, D, ctypes.c_void_p, D, D, ctypes.c_size_t]
+    w.WinHttpReceiveResponse.restype, w.WinHttpReceiveResponse.argtypes = wintypes.BOOL, [H, ctypes.c_void_p]
+    w.WinHttpQueryHeaders.restype = wintypes.BOOL
+    w.WinHttpQueryHeaders.argtypes = [H, D, wintypes.LPCWSTR, ctypes.c_void_p, ctypes.POINTER(D), ctypes.POINTER(D)]
+    w.WinHttpQueryOption.restype = wintypes.BOOL
+    w.WinHttpQueryOption.argtypes = [H, D, ctypes.c_void_p, ctypes.POINTER(D)]
+    w.WinHttpReadData.restype, w.WinHttpReadData.argtypes = wintypes.BOOL, [H, ctypes.c_void_p, D, ctypes.POINTER(D)]
+    w.WinHttpSetTimeouts.restype = wintypes.BOOL
+    w.WinHttpSetTimeouts.argtypes = [H, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    w.WinHttpCloseHandle.restype, w.WinHttpCloseHandle.argtypes = wintypes.BOOL, [H]
+
+    def hata(ne):
+        return GuncellemeHatasi(f"indirilemedi: {ne} (WinHTTP hata {ctypes.get_last_error()})")
+
+    sys.audit("pixelkedi.ag", p.hostname, p.port or 443)
+    ms = int(sure * 1000)
+    acik = []
+    try:
+        oturum = w.WinHttpOpen("pixel-kedi-guncelleme", 4, None, None, 0) or w.WinHttpOpen("pixel-kedi-guncelleme", 0, None, None, 0)
+        if not oturum:                                   # (4: sistemin vekil sunucu ayarları kendiliğinden; eski Windows'ta 0)
+            raise hata("oturum açılamadı")
+        acik.append(oturum)
+        w.WinHttpSetTimeouts(oturum, ms, ms, ms, ms)
+        baglanti = w.WinHttpConnect(oturum, p.hostname, p.port or 443, 0)
+        if not baglanti:
+            raise hata("bağlanılamadı")
+        acik.append(baglanti)
+        yol = (p.path or "/") + ("?" + p.query if p.query else "")
+        istek = w.WinHttpOpenRequest(baglanti, "GET", yol, None, None, None, 0x00800000)       # WINHTTP_FLAG_SECURE
+        if not istek:
+            raise hata("istek kurulamadı")
+        acik.append(istek)
+        if not w.WinHttpSendRequest(istek, "Cache-Control: no-cache\r\n", 0xFFFFFFFF, None, 0, 0, 0):
+            raise hata("istek gönderilemedi")
+        if not w.WinHttpReceiveResponse(istek, None):
+            raise hata("yanıt alınamadı")
+        durum, boy = D(0), D(ctypes.sizeof(D))
+        if not w.WinHttpQueryHeaders(istek, 19 | 0x20000000, None, ctypes.byref(durum), ctypes.byref(boy), None):
+            raise hata("yanıt okunamadı")                # (19: durum kodu, 0x20000000: sayı olarak)
+        if durum.value != 200:
+            raise GuncellemeHatasi(f"indirilemedi: HTTP {durum.value}")
+        tampon, boy = ctypes.create_unicode_buffer(4096), D(4096 * ctypes.sizeof(ctypes.c_wchar))
+        if w.WinHttpQueryOption(istek, 34, tampon, ctypes.byref(boy)) and not tampon.value.startswith(IZINLI):
+            raise GuncellemeHatasi("izinli olmayan adrese yönlendirme")          # (34: yönlendirmelerden sonraki son adres)
+        parcalar, toplam, okunan = [], 0, D(0)
+        parca = ctypes.create_string_buffer(65536)
+        while True:
+            if not w.WinHttpReadData(istek, parca, 65536, ctypes.byref(okunan)):
+                raise hata("veri okunamadı")
+            if okunan.value == 0:
+                break
+            parcalar.append(parca.raw[:okunan.value])
+            toplam += okunan.value
+            if toplam > en_cok:
+                raise GuncellemeHatasi("indirilen dosya beklenenden büyük")
+        return b"".join(parcalar)
+    finally:
+        for h in reversed(acik):
+            w.WinHttpCloseHandle(h)
+
+
+def _urllib_indir(url, en_cok, sure):
     istek = urllib.request.Request(url, headers={"User-Agent": "pixel-kedi-guncelleme", "Cache-Control": "no-cache"})
     try:
         with urllib.request.urlopen(istek, timeout=sure, context=ssl_baglami()) as yanit:
@@ -159,6 +237,25 @@ def indir(url, en_cok, sure=20.):
     if len(veri) > en_cok:
         raise GuncellemeHatasi("indirilen dosya beklenenden büyük")
     return veri
+
+
+def indir(url, en_cok, sure=20.):
+    """İzinli bir adresten en çok `en_cok` bayt indirir. Windows'ta işletim sisteminin kendi ağ katmanı kullanılır
+    (kedinin döngüsünü bekletmez); o kullanılamazsa ya da başka sistemlerde Python'unki."""
+    global SON_YOL
+    if not url.startswith(IZINLI):
+        raise GuncellemeHatasi("izinli olmayan adres")
+    if sys.platform == "win32":
+        try:
+            veri = _winhttp_indir(url, en_cok, sure)
+            SON_YOL = "winhttp"
+            return veri
+        except GuncellemeHatasi:
+            raise
+        except Exception:                                # (kitaplık yüklenemedi gibi: eski yola düşülür)
+            pass
+    SON_YOL = "urllib"
+    return _urllib_indir(url, en_cok, sure)
 
 
 def denetle(kok=None, simdiki=None, indiren=None):

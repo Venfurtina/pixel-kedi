@@ -1001,3 +1001,48 @@ def test_deneme_kancalari_kullaniciya_gitmez(uygulama, monkeypatch):
     b2, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(YENI, "1.1.0")))
     assert guncelle.uygula(b2, hazir, kok)["degisen"] >= 1
     monkeypatch.undo()
+
+
+def test_indirme_yolu(monkeypatch):
+    """Windows'ta indirme işletim sisteminin ağ katmanıyla yapılır; o kullanılamazsa (ya da başka sistemlerde)
+    Python'unkiyle. İzinli olmayan adrese hiçbir yolla gidilmez; sunucunun "yok" yanıtı eski yola düşürmez."""
+    cagri = []
+    monkeypatch.setattr(guncelle, "_urllib_indir", lambda url, en_cok, sure: cagri.append(("urllib", url)) or b"u")
+    monkeypatch.setattr(guncelle, "_winhttp_indir", lambda url, en_cok, sure: cagri.append(("winhttp", url)) or b"w")
+    with pytest.raises(guncelle.GuncellemeHatasi):
+        guncelle.indir("https://ornek.invalid/surum.json", 100)
+    assert cagri == []
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert guncelle.indir(guncelle.BILGI_URL, 100) == b"u" and guncelle.SON_YOL == "urllib"
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert guncelle.indir(guncelle.BILGI_URL, 100) == b"w" and guncelle.SON_YOL == "winhttp"
+
+    def kitaplik_yok(url, en_cok, sure):
+        raise OSError("winhttp yüklenemedi")
+
+    monkeypatch.setattr(guncelle, "_winhttp_indir", kitaplik_yok)
+    assert guncelle.indir(guncelle.BILGI_URL, 100) == b"u" and guncelle.SON_YOL == "urllib"       # eski yola düşer
+
+    def yok(url, en_cok, sure):
+        raise guncelle.GuncellemeHatasi("indirilemedi: HTTP 404")
+
+    monkeypatch.setattr(guncelle, "_winhttp_indir", yok)
+    cagri.clear()
+    with pytest.raises(guncelle.GuncellemeHatasi, match="404"):
+        guncelle.indir(guncelle.BILGI_URL, 100)
+    assert cagri == []                                   # sunucu yanıt verdi: başka yolla yeniden denenmez
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows'un ağ katmanı (WinHTTP) yalnızca Windows'ta denenir")
+def test_winhttp_gercek_indirme():
+    """Gerçek ağ: sürüm bilgisi Windows'un ağ katmanıyla iner ve çözülür; olmayan dosya, büyük dosya, yanlış sunucu."""
+    veri = guncelle._winhttp_indir(guncelle.BILGI_URL, guncelle.EN_COK_BILGI, 30.)
+    bilgi = guncelle.bilgi_coz(veri)
+    assert guncelle.surum_sayi(bilgi["surum"]) is not None and len(bilgi["dosyalar"]) > 100
+    assert guncelle.indir(guncelle.BILGI_URL, guncelle.EN_COK_BILGI) == veri and guncelle.SON_YOL == "winhttp"
+    with pytest.raises(guncelle.GuncellemeHatasi, match="HTTP 404"):
+        guncelle._winhttp_indir(guncelle.BILGI_URL.replace("surum.json", "boyle-bir-dosya-yok.json"), 1000, 30.)
+    with pytest.raises(guncelle.GuncellemeHatasi, match="beklenenden büyük"):
+        guncelle._winhttp_indir(guncelle.BILGI_URL, 100, 30.)
+    with pytest.raises(guncelle.GuncellemeHatasi):       # sertifikası tutmayan / olmayan sunucu
+        guncelle._winhttp_indir("https://raw.githubusercontent.invalid/x", 1000, 10.)

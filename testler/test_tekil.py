@@ -86,7 +86,8 @@ def test_ayni_anda_acilan_kopyalardan_biri_kalir(tmp_path):
             time.sleep(.1)
         time.sleep(.6)
         acik = [p for p in [a] + yeniler if p.poll() is None]
-        assert len(acik) == 1 and a.poll() == 0, (tur, sonuclar, [p.poll() for p in [a] + yeniler])
+        # (eski kedi kapanırken ikinci bir "kapan" işareti gelirse çıkış kodu -SIGTERM olur: o da kapanmıştır)
+        assert len(acik) == 1 and a.poll() in (0, -15), (tur, sonuclar, [p.poll() for p in [a] + yeniler])
         assert tekil._pid_oku(klasor / "ayar" / tekil.PID_DOSYASI) == acik[0].pid
         acik[0].kill()
         acik[0].wait()

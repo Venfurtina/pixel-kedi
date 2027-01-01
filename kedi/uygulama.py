@@ -345,7 +345,7 @@ class Uygulama:
         y = (g.y() + (fy - g.y()) / f) / self.s
         self._kutular = {}
         self.dunya = self._dunya_oku()[0]
-        self.oyuncak = self.puf = None      # oyuncak eski ekranda kalır (kutu ve ağaç kediyle gelir)
+        self._oyuncagi_kaldir()             # oyuncak eski ekranda kalır (kutu ve ağaç kediyle gelir)
         self._olta_birak()
         self._raf_eski = {}
         k.ekran_degisti(self.dunya, x, y)
@@ -362,11 +362,14 @@ class Uygulama:
             ayni = True
         if not ayni:
             return
-        self.ekran = self.qapp.primaryScreen()
+        yeni = self.qapp.primaryScreen()
+        if yeni is None:                             # (o an hiç ekran yok: uyku / bağlantı değişimi; sonra yeniden denenir)
+            return
+        self.ekran = yeni
         self._olcek_kur()
         self._kutular = {}
         self.dunya = d = self._dunya_oku()[0]
-        self.oyuncak = self.puf = None
+        self._oyuncagi_kaldir()
         k = self.kedi
         k.tutuluyor = False
         k.durum = "hava"
@@ -521,8 +524,8 @@ class Uygulama:
             self._yoklama = simdi + .5
             if self._yokla(simdi):
                 return
-            if not isValid(self.ekran):              # ekran nesnesi geçersiz kalmış: kedi donmasın, ana ekrana geçer
-                self._ekran_kalkti(None)
+            if self.ekran is None or not isValid(self.ekran):    # ekran nesnesi geçersiz kalmış: kedi donmasın,
+                self._ekran_kalkti(None)                         # ana ekrana geçer
         self._guncelleme_adim()
         if self._kuruluyor:                          # dosyalar yerine konuyor: yalnızca sonucu bekler
             return
@@ -546,8 +549,8 @@ class Uygulama:
             self._dunyayi_izle(simdi, p)
         s = self.s
         imlec = (p.x() / s, p.y() / s)
-        for r in self.kayitlar:
-            with self._bolum("pencere denetimi"):
+        for i, r in enumerate(self.kayitlar):
+            with self._bolum(f"pencere denetimi {i + 1}"):
                 r.pencere.kontrol(simdi)
         with self._bolum("oyuncak", self._oyuncaklari_kaldir):
             self._oyuncak_adim(dt, imlec)
@@ -568,10 +571,10 @@ class Uygulama:
             self._sira_ve_olaylar(dt)
         kedi_pencereleri = [r.pencere for r in self.kayitlar]
         dt_siz = {id(w) for w in kedi_pencereleri + [self.iw, self.lw]}          # guncelle() işlevi süre almayanlar
-        for w in ([self.aw] + kedi_pencereleri
-                  + [self.ow, self.mw, self.bw, self.fw, self.tw, self.cw, self.iw, self.hw, self.sw, self.qw, self.yw,
-                     self.nw, self.lw]):
-            with self._bolum("çizim: " + type(w).__name__):
+        for i, w in enumerate([self.aw] + kedi_pencereleri
+                              + [self.ow, self.mw, self.bw, self.fw, self.tw, self.cw, self.iw, self.hw, self.sw, self.qw,
+                                 self.yw, self.nw, self.lw]):
+            with self._bolum(f"çizim {i + 1}: {type(w).__name__}"):      # (ad benzersiz: sayaçlar karışmasın)
                 if id(w) in dt_siz:
                     w.guncelle()
                 else:
@@ -623,7 +626,8 @@ class Uygulama:
 
     def _oyuncaklari_kaldir(self):
         """Oyuncağın ya da oltanın adımı hata verdi: ikisi de kaldırılır (kedi yaşamaya devam eder)."""
-        self.oyuncak = self.olta = None
+        self._oyuncagi_kaldir()
+        self._olta_birak()
 
     def _esyalari_aktar(self, simdi, dt):
         k = self.kedi
@@ -685,7 +689,7 @@ class Uygulama:
         if gizle != self._gizli:
             self._gizli = gizle
             if gizle:
-                self.oyuncak = self.puf = None
+                self._oyuncagi_kaldir()
                 self._olta_birak()
                 for w in self._pencereler():
                     w.hide()
@@ -855,7 +859,9 @@ class Uygulama:
     def _olaylar(self, kayit):
         """Bir kedinin haberleri: XP kazancı / kaybı, kilo değişimi, çimenin kemirilmesi."""
         kedi = kayit.kedi
-        for olay in kedi.olaylar:
+        olaylar = list(kedi.olaylar)                 # önce boşaltılır: biri işlenirken hata olursa aynı olaylar (aynı XP)
+        kedi.olaylar.clear()                         # her adımda yeniden işlenmesin
+        for olay in olaylar:
             if olay[0] == "xp":                      # besleme, kaka temizliği, otomatlar ya da düşme cezası
                 magaza.xp_ekle(self.ayar, olay[1])
                 self.son_xp = olay[1]
@@ -871,7 +877,6 @@ class Uygulama:
                 kayit.pencere._imza = None
             elif olay[0] == "cimen":
                 self._cimen_yenmis = CIMEN_ARASI
-        kedi.olaylar.clear()
         self._sevme_kaydet()
         ayarlar.kaydet(self.ayar)
 
@@ -904,6 +909,14 @@ class Uygulama:
         if self.olta is not None:
             self.olta.canli = False
             self.olta = None
+
+    def _oyuncagi_kaldir(self, puf=False):
+        """Oyuncağı ortadan kaldırır. Kaldırılan oyuncak "canlı" olmaktan çıkar: artık adım atmayacağı için kedi
+        onunla oynamayı sürdürürse sonsuza kadar aynı davranışta kalırdı."""
+        oy, self.oyuncak = self.oyuncak, None
+        self.puf = [oy.x, oy.y, 0.] if (puf and oy is not None) else None
+        if oy is not None:
+            oy.canli = False
 
     def olta_ac_kapa(self):
         """Tüylü olta: imleç oltaya dönüşür; yeniden seçilince bırakılır."""
@@ -988,8 +1001,7 @@ class Uygulama:
     def oyuncak_firlat(self):
         k, d, r = self.kedi, self.dunya, random
         self._olta_birak()
-        if self.oyuncak is not None:
-            self.puf = [self.oyuncak.x, self.oyuncak.y, 0.]
+        self._oyuncagi_kaldir(puf=True)              # önceki oyuncak puf diye gider (ve "canlı" olmaktan çıkar)
         x = max(d.sol + 10, min(d.sag - 10, k.x + k.yon * 24))
         y = max(d.ust + 10, k.y - 34)
         self.oyuncak = Oyuncak(self.ayar["oyuncak"], x, y, r.choice((-1, 1)) * r.uniform(120, 260),
@@ -1078,6 +1090,8 @@ class Uygulama:
         # menü kendi kedilerimizden birine aittir; bir konuğa sağ tıklanınca birinci kedinin menüsü açılır
         self.menu_kaydi = next((r for r in self.kayitlar if r.kedi is kedi and not r.konuk), self.ana)
         g = next((r for r in self.kayitlar if r.kedi is kedi), self.menu_kaydi).pencere.geometry()
+        for r in self.kayitlar:                      # (sol tuş basılıyken menü açıldıysa tuşun bırakılması gelmez)
+            r.pencere.tutmayi_birak()
         self.halka.ac(QPoint(g.x() + g.width() // 2, g.y() + int(g.height() * .68)))
 
     def uyut_uyandir(self):
@@ -1121,7 +1135,7 @@ class Uygulama:
             self._kapanis_bitti()
             return
         self._cikiyor = True
-        self.oyuncak = self.puf = None
+        self._oyuncagi_kaldir()
         self._olta_birak()
         for c in self.kediler:
             c.kapan()
@@ -1486,6 +1500,7 @@ class Uygulama:
 
     def _bitir(self):
         self._bitti = True
+        gunluk.beklet()                                  # (kapanış uzun sürerse bekçi bunu kilitlenme saymasın)
         if self.tekil is not None and hasattr(self.tekil, "birak"):
             self.tekil.birak()                           # hemen ardından açılan kedi beklemeden devralır
         self.kisayol.kapat()

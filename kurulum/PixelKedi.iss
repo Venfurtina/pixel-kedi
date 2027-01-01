@@ -49,7 +49,7 @@ Name: "acilis"; Description: "{cm:AutoStartProgram,{#AD}}"; GroupDescription: "{
 
 [Files]
 ; (ZIP'ten calistirma dosyalari ve konsollu python.exe kurulu kedide kullanilmaz: kurulmaz.)
-Source: "..\build\uygulama\*"; DestDir: "{app}"; Excludes: "\baslat.bat,\exe_yap.bat,\deneme_modu.bat,\runtime\python.exe"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "..\build\uygulama\*"; DestDir: "{app}"; Excludes: "\*.bat,\baslat.sh,\runtime\python.exe"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AD}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kedi.ico"
@@ -75,9 +75,8 @@ Type: filesandordirs; Name: "{app}\__pycache__"
 ; Kalirsa ilk acilista eski dosyalar yeni kurulumun ustune geri konabilirdi.
 Type: filesandordirs; Name: "{app}\.guncelleme"
 ; ZIP'ten calistirma dosyalari (onceki kurulumlar bunlari da kurardi).
-Type: files; Name: "{app}\baslat.bat"
-Type: files; Name: "{app}\exe_yap.bat"
-Type: files; Name: "{app}\deneme_modu.bat"
+Type: files; Name: "{app}\*.bat"
+Type: files; Name: "{app}\baslat.sh"
 
 [UninstallRun]
 ; Kaldirmadan once acik kedi kapatilir: kedinin kendi "--kapat" komutu (kedi/tekil.py).
@@ -97,8 +96,10 @@ Type: files; Name: "{app}\pixel_kedi.py"
 Type: files; Name: "{app}\surum.json"
 Type: files; Name: "{app}\requirements.txt"
 Type: files; Name: "{app}\baslat.bat"
+Type: files; Name: "{app}\baslat.sh"
 Type: files; Name: "{app}\exe_yap.bat"
 Type: files; Name: "{app}\deneme_modu.bat"
+Type: files; Name: "{app}\hata_goster.bat"
 Type: dirifempty; Name: "{app}"
 
 [Code]
