@@ -1,5 +1,5 @@
 {
- "tr": "Kurulu kedi artık kendi dosyalarını değiştirmez: yeni sürümü haber verir, kurulum programını indirtir (antivirüs engeline karşı).",
- "en": "The installed cat no longer rewrites its own files: it announces new versions and downloads the installer (for antivirus).",
- "de": "Die installierte Katze ändert ihre Dateien nicht mehr selbst: Sie meldet neue Versionen und lädt das Installationsprogramm."
+ "tr": "Sağlamlık sürümü: kedi artık donmaz (hata olursa kendini toparlar) ve kurulu kedi kendi dosyalarını değiştirmez; güncellemeyi kurulum programı yapar.",
+ "en": "Robustness release: the cat no longer freezes (it recovers from errors) and the installed cat no longer rewrites its own files; updates come as an installer.",
+ "de": "Stabilitäts-Version: Die Katze friert nicht mehr ein (sie erholt sich von Fehlern) und ändert ihre Dateien nicht mehr selbst; Updates kommen als Installationsprogramm."
 }

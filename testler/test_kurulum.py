@@ -87,8 +87,21 @@ def test_sihirbaz_betigi():
     assert deger[1:-1].replace('""', '"') == r'"{app}\runtime\pythonw.exe" "{app}\pixel_kedi.py"'
     # kısayollar ve açılış: başlatıcı + tırnak içinde betik (klasör adında boşluk olsa da çalışır)
     assert iss.count(r'Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"""') == 3
-    # kedi, gömülü Python'un kendi programıyla açılır: adı değiştirilmiş kopya kurulmaz, eskisi silinir
-    assert paketle.BASLATICI == "pythonw.exe" and r'Type: files; Name: "{app}\runtime\PixelKedi.exe"' in iss
+    # kedi, gömülü Python'un kendi programıyla açılır: adı değiştirilmiş kopya kurulmaz
+    assert paketle.BASLATICI == "pythonw.exe"
+    # üstüne kurulum temiz başlar: önceki sürümün kodu, görselleri, Python'u ve güncelleyicinin çalışma klasörü silinir
+    # (çalışma klasörü kalırsa ilk açılışta eski dosyalar yeni kurulumun üstüne geri konabilirdi)
+    kur_sil = iss.split("[InstallDelete]", 1)[1].split("[UninstallRun]", 1)[0]
+    for ad in ("kedi", "assets", "runtime", ".guncelleme", "__pycache__"):
+        assert rf'Type: filesandordirs; Name: "{{app}}\{ad}"' in kur_sil, ad
+    # ZIP'ten çalıştırma dosyaları ve konsollu python.exe kurulmaz
+    assert r'Excludes: "\baslat.bat,\exe_yap.bat,\deneme_modu.bat,\runtime\python.exe"' in iss
+    # kaldırma yalnızca uygulamanın kendi alt klasörlerini ve dosyalarını siler; klasörün tamamını körlemesine silmez
+    kaldir_sil = iss.split("[UninstallDelete]", 1)[1].split("[Code]", 1)[0]
+    assert r'Name: "{app}"' in kaldir_sil and r'Type: filesandordirs; Name: "{app}"' not in kaldir_sil
+    assert r'Type: dirifempty; Name: "{app}"' in kaldir_sil
+    for ad in ("kedi", "assets", "runtime", ".guncelleme"):
+        assert rf'Type: filesandordirs; Name: "{{app}}\{ad}"' in kaldir_sil, ad
     # açık kedi önce kendi komutuyla kapatılır; zorla sonlandırma yalnızca eski kurulumlar içindir
     assert iss.count("--kapat") >= 2 and iss.count("taskkill") == 1 and "FileExists(ExpandConstant('{app}\\runtime\\PixelKedi.exe'))" in iss
     for dil in ("Default.isl", r"Languages\Turkish.isl", r"Languages\German.isl"):
@@ -104,10 +117,10 @@ def test_derleme_is_akisi():
     assert d["permissions"] == {"contents": "write"}
     adimlar = d["jobs"]["kurulum"]["steps"]
     adlar = [a.get("name") for a in adimlar]
-    sira = ["Testler", "Paketle", "Paketi dene", "Kurulum programini derle", "Kurulumu dene", "Pencere ustunde dene",
-            "Guncellemeyi dene",
+    sira = ["Testler", "Paketle", "Paketi dene", "Kurulum programini derle", "Antivirusu ac", "Kurulumu dene", "Pencere ustunde dene",
+            "Uzun deneme", "Kilitlenmeyi dene", "Davranis izi", "Rastgele kapatmayi dene", "Guncellemeyi dene",
             "Sorarak guncellemeyi dene", "Cift acilisi dene", "Kurulum sirasinda yeniden acmayi dene",
-            "Kurulamayan guncellemeyi dene", "Kaldirmayi dene", "Eski surumun ustune kurmayi dene", "Yayinla"]
+            "Kurulamayan guncellemeyi dene", "Antivirus ne gordu", "Kaldirmayi dene", "Eski surumun ustune kurmayi dene", "Yayinla"]
     assert [a for a in adlar if a in sira] == sira       # yayın, bütün denemelerden sonra gelir
     yayin = adimlar[adlar.index("Yayinla")]
     assert "success()" in yayin["if"] and "refs/heads/main" in yayin["if"]       # yalnızca main'de ve her şey geçtiyse

@@ -23,6 +23,9 @@ AD, ONCEKI, COKME = "kedi.log", "kedi.onceki.log", "kedi.cokme.log"
 ESKILER = (ONCEKI, "kedi.onceki2.log", "kedi.onceki3.log")       # yeniden eskiye
 SINIR = 1_500_000        # bir açılışın kaydı bu kadar bayttan sonra durur (her adımda yinelenen hata diski doldurmasın)
 ESIK = 6.                # ana döngü bu kadar saniye adım atmazsa "yanıt vermiyor" sayılır
+KILITLENME = 20          # bekçi art arda bu kadar yoklamada (yaklaşık saniye) adım görmezse "kilitlendi" sayılır
+kurtarici = None         # kilitlenince bekçinin (kendi iş parçacığından) bir kez çağıracağı işlev; uygulama verir
+kapanmali = None         # ana döngü adım atmıyorken bekçinin sorduğu işlev: "yerime yeni bir kedi açıldı mı?"
 EN_COK_DOKUM = 4         # bir açılışta en çok bu kadar iş parçacığı dökümü yazılır
 
 _kilit = threading.Lock()
@@ -137,7 +140,8 @@ def baslat(klasor, bekci=True):
 
 
 def beklet():
-    """Bekçiyi durdurur (ana döngü bilerek duracaksa)."""
+    """Bekçiyi bir sonraki adıma kadar durdurur. Ana döngüyü bilerek durdurabilecek bir işten (işletim sisteminin
+    dosya seçme penceresi gibi) hemen önce çağrılır; döngü yeniden adım atınca bekçi kendiliğinden sürer."""
     global _son_adim
     _son_adim = None
 
@@ -151,13 +155,31 @@ def nabiz():
 def _bekci():
     """Ana döngü ESIK saniyedir adım atmıyorsa bunu ve o an her iş parçacığının ne yaptığını yazar."""
     global _dokum
-    durdu = False
+    durdu, durgun, onceki, cagrildi = False, 0, None, False
     while True:
         time.sleep(1.)
         son = _son_adim
         if son is None:
-            durdu = False
+            durdu, durgun, onceki = False, 0, None
             continue
+        # Kilitlenme, geçen süreyle değil yoklama sayısıyla ölçülür: bilgisayar uykuya dalınca iki iş parçacığı da
+        # durur; uyanınca saat ileri sıçramış olur ama bekçi yalnızca bir yoklama yapmıştır (yanlış alarm olmaz).
+        durgun = durgun + 1 if son == onceki else 0
+        onceki = son
+        if durgun >= 2 and kapanmali is not None:        # ana döngü adım atmıyor: kapanma isteğini o göremez
+            try:
+                if kapanmali():
+                    yaz("yerime yeni bir kedi açıldı; ana döngü yanıt vermediği için bekçi kapatıyor")
+                    os._exit(0)
+            except Exception:
+                hata("kapanma isteği okunamadı:")
+        if durgun >= KILITLENME and not cagrildi and kurtarici is not None:
+            cagrildi = True
+            yaz(f"ANA DÖNGÜ KİLİTLENDİ: {durgun} yoklamadır adım yok; kurtarıcı çağrılıyor")
+            try:
+                kurtarici()
+            except Exception:
+                hata("kurtarıcı çalışmadı:")
         gecen = time.monotonic() - son
         if gecen > ESIK and not durdu:
             durdu = True

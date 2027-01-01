@@ -74,7 +74,7 @@ KIPLER = ("otomatik", "sor", "kapali")
 BILGI = "surum.json"
 HAZIR = "hazir"
 EN_COK_BILGI, EN_COK_ARSIV, EN_COK_TEK, EN_COK_SAYI = 2 << 20, 60 << 20, 8 << 20, 5000
-DENETIM_ARASI = 6 * 3600      # açık kaldığı sürece kaç saniyede bir yeniden denetlenir
+DENETIM_ARASI = 24 * 3600     # açık kaldığı sürece kaç saniyede bir yeniden denetlenir (ve her açılışta bir kez)
 ONAY_SURESI = 3.              # yeni sürüm bu kadar saniye sorunsuz çalışınca kurulum onaylanır
 
 
@@ -120,13 +120,35 @@ def bilgi_coz(veri):
                 notlar={str(k): str(v)[:400] for k, v in notlar.items() if isinstance(v, str)})
 
 
+_ssl_baglami = None
+
+
+def ssl_baglami():
+    """Güvenli bağlantı ayarları (bir kez kurulur, sonra yeniden kullanılır). Kurulurken Windows'un sertifika
+    depoları okunur; Python bunu yaparken öbür iş parçacıklarını (kedinin döngüsünü) bekletir. Çoğu bilgisayarda
+    birkaç milisaniyedir; uzun sürdüyse kayda yazılır."""
+    global _ssl_baglami
+    if _ssl_baglami is None:
+        import ssl
+        t = time.monotonic()
+        _ssl_baglami = ssl.create_default_context()
+        gecen = time.monotonic() - t
+        if gecen > .25:
+            try:
+                from . import gunluk
+                gunluk.yaz(f"güvenli bağlantı ayarları {gecen:.2f} sn'de kuruldu (sertifika depoları yavaş okunuyor)")
+            except Exception:
+                pass
+    return _ssl_baglami
+
+
 def indir(url, en_cok, sure=20.):
     """İzinli bir adresten en çok `en_cok` bayt indirir."""
     if not url.startswith(IZINLI):
         raise GuncellemeHatasi("izinli olmayan adres")
     istek = urllib.request.Request(url, headers={"User-Agent": "pixel-kedi-guncelleme", "Cache-Control": "no-cache"})
     try:
-        with urllib.request.urlopen(istek, timeout=sure) as yanit:
+        with urllib.request.urlopen(istek, timeout=sure, context=ssl_baglami()) as yanit:
             if not yanit.geturl().startswith(IZINLI):            # (yönlendirme de izinli adreste kalmalı)
                 raise GuncellemeHatasi("izinli olmayan adrese yönlendirme")
             veri = yanit.read(en_cok + 1)
@@ -260,11 +282,12 @@ def uygula(bilgi, hazir, kok=None):
     if not kilit.al(KILIT_SABRI):
         raise GuncellemeHatasi("başka bir kopya güncelleme kuruyor")
     try:
-        yavas = os.environ.get("PIXEL_KEDI_DENEME_YAVAS")        # (deneme: her dosyayı tarayan yavaş bir antivirüs)
-        if yavas:
-            time.sleep(float(yavas))
-        if os.environ.get("PIXEL_KEDI_DENEME_ENGEL"):            # (deneme: dosyaları değiştirtmeyen bir antivirüs)
-            raise GuncellemeHatasi("deneme: dosyalar yerine konamadı (PermissionError)")
+        try:                                             # (deneme kancaları: kullanıcıya giden kurulumda bu modül yoktur)
+            from . import deneme
+        except ImportError:
+            deneme = None
+        if deneme is not None:
+            deneme.kurulum_oncesi()
         return _uygula(bilgi, hazir, kok)
     finally:
         kilit.birak()

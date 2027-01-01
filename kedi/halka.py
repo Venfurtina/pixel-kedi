@@ -89,7 +89,7 @@ class HalkaMenu(QWidget):
             kip = ay["guncelleme"]                    # güncelleme kipi: tıkladıkça sıradakine geçer
             sonraki = guncelle.KIPLER[(guncelle.KIPLER.index(kip) + 1) % len(guncelle.KIPLER)]
             self.ogeler.append(dict(ikon=s.ikon("ik_guncelle"), ad=T("guncelleme"), durum=T("guncelleme_" + kip),
-                                    acik=kip != "kapali", eylem=lambda: a.ayarla("guncelleme", sonraki)))
+                                    acik=kip != "kapali", eylem=lambda: a.guncelleme_kipi(sonraki)))
             if acilis.destekli():
                 ac = acilis.acik()
                 self.ogeler.append(dict(ikon=s.ikon("ik_acilis"), ad=T("acilis"), durum=acik(ac), acik=ac,

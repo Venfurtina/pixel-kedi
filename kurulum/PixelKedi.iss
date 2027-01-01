@@ -3,7 +3,8 @@
 ; Cikti:    build\PixelKedi-Kurulum.exe
 ;
 ; Yonetici izni istemez: kullanicinin kendi klasorune kurar (%LOCALAPPDATA%\Programs\PixelKedi).
-; Klasor kullaniciya ait oldugu icin kedi sonradan kendini guncelleyebilir.
+; Kurulu kedi kendi klasorune yazmaz: yeni surumu haber verir, guncellemeyi bu kurulum programi yapar
+; (uzerine kurulur; XP ve ayarlar %APPDATA%\pixel-kedi icinde kalir). Derlenmis dosyalar (.pyc) kurulumla gelir.
 
 #ifndef SURUM
   #define SURUM "0.0.0"
@@ -47,7 +48,8 @@ Name: "masaustu"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:
 Name: "acilis"; Description: "{cm:AutoStartProgram,{#AD}}"; GroupDescription: "{cm:AutoStartProgramGroupDescription}"; Flags: unchecked
 
 [Files]
-Source: "..\build\uygulama\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+; (ZIP'ten calistirma dosyalari ve konsollu python.exe kurulu kedide kullanilmaz: kurulmaz.)
+Source: "..\build\uygulama\*"; DestDir: "{app}"; Excludes: "\baslat.bat,\exe_yap.bat,\deneme_modu.bat,\runtime\python.exe"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AD}"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"""; WorkingDir: "{app}"; IconFilename: "{app}\assets\kedi.ico"
@@ -63,17 +65,41 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"""; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#AD}}"; Flags: nowait postinstall skipifsilent
 
 [InstallDelete]
-; Eski kurulumlar kediyi pythonw.exe'nin adi degistirilmis bir kopyasiyla acardi; o kopya artik kullanilmiyor.
-Type: files; Name: "{app}\runtime\PixelKedi.exe"
+; Uzerine kurulum temiz baslar: onceki surumun kodu, gorselleri ve Python'u butunuyle silinir, sonra yenisi
+; kurulur. Boylece eski surumden kalma dosya (artik olmayan bir modul, eski bir kitaplik dosyasi) kalmaz.
+Type: filesandordirs; Name: "{app}\kedi"
+Type: filesandordirs; Name: "{app}\assets"
+Type: filesandordirs; Name: "{app}\runtime"
+Type: filesandordirs; Name: "{app}\__pycache__"
+; Onceki surumlerin kendini guncellerken kullandigi calisma klasoru (yedekler, yarim kalmis islem kaydi).
+; Kalirsa ilk acilista eski dosyalar yeni kurulumun ustune geri konabilirdi.
+Type: filesandordirs; Name: "{app}\.guncelleme"
+; ZIP'ten calistirma dosyalari (onceki kurulumlar bunlari da kurardi).
+Type: files; Name: "{app}\baslat.bat"
+Type: files; Name: "{app}\exe_yap.bat"
+Type: files; Name: "{app}\deneme_modu.bat"
 
 [UninstallRun]
 ; Kaldirmadan once acik kedi kapatilir: kedinin kendi "--kapat" komutu (kedi/tekil.py).
 Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\pixel_kedi.py"" --kapat"; WorkingDir: "{app}"; Flags: runhidden; RunOnceId: "KediyiKapat2"
 
 [UninstallDelete]
-; Guncellemelerle gelen dosyalar ve Python'un onbellegi kurulum kaydinda yoktur: klasor butunuyle silinir.
+; Kurulum kaydinda olmayan ama uygulamaya ait olanlar: guncellemeyle gelmis dosyalar, Python'un onbellegi,
+; guncelleyicinin calisma klasoru. Yalnizca uygulamanin kendi alt klasorleri ve dosyalari silinir; klasore
+; kullanicinin koydugu baska bir sey varsa ona dokunulmaz (klasor de o durumda kalir).
 ; (Ayarlar, XP ve kedinin adi %APPDATA%\pixel-kedi icindedir; onlar kalir.)
-Type: filesandordirs; Name: "{app}"
+Type: filesandordirs; Name: "{app}\kedi"
+Type: filesandordirs; Name: "{app}\assets"
+Type: filesandordirs; Name: "{app}\runtime"
+Type: filesandordirs; Name: "{app}\__pycache__"
+Type: filesandordirs; Name: "{app}\.guncelleme"
+Type: files; Name: "{app}\pixel_kedi.py"
+Type: files; Name: "{app}\surum.json"
+Type: files; Name: "{app}\requirements.txt"
+Type: files; Name: "{app}\baslat.bat"
+Type: files; Name: "{app}\exe_yap.bat"
+Type: files; Name: "{app}\deneme_modu.bat"
+Type: dirifempty; Name: "{app}"
 
 [Code]
 // Uzerine kurarken calisan kedi kapatilir: calisan dosyalar degistirilemez.

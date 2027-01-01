@@ -407,8 +407,7 @@ def test_kurulum_bicimi_ve_yeniden_kurulum(uygulama, tmp_path):
     """Kurulum programıyla gelen Python'da pip yoktur: yeni sürüm başka kitaplık isterse kendiliğinden kurulmaz,
     yeni kurulum programının sayfası önerilir."""
     import importlib.util
-    from PySide6.QtGui import QDesktopServices
-    from kedi import guncelle_pencere
+    from kedi import guncelle_pencere, uygulama as U
     u, kok, olay, monkeypatch, qapp = uygulama
     assert guncelle.kurulum_bicimi() == "kaynak"
     (kok / "runtime").mkdir()
@@ -429,7 +428,7 @@ def test_kurulum_bicimi_ve_yeniden_kurulum(uygulama, tmp_path):
     gorulen, acilan = [], []
     sahte_pencere(monkeypatch, gorulen, lambda: 1)
     assert guncelle_pencere.EN > 0
-    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: acilan.append(url.toString()) or True)
+    monkeypatch.setattr(U, "tarayicida_ac", acilan.append)
     u.gun["sonraki"] = 0.
     assert _isle(u, qapp, lambda: len(acilan) == 1), u.gun["durum"]
     assert gorulen == [("İndir", False)] and acilan == [guncelle.KURULUM_URL]     # kurulu kedi: kurulum programının kendisi
@@ -445,7 +444,8 @@ def test_kurulu_kedi_kendi_dosyalarini_degistirmez(uygulama):
     programını indirtir: arşiv indirmez, kendi dosyalarını değiştirmez, kendini yeniden başlatmaz. (Bir programın
     internetten kod indirip kendi dosyalarını değiştirmesini davranışa bakan antivirüsler engelleyebiliyor.)
     "Kendiliğinden kur" kipi bilerek seçilirse dosya düzeyinde güncelleme yine yapılır."""
-    from PySide6.QtGui import QDesktopServices
+    import threading
+    from kedi import uygulama as U
     u, kok, olay, monkeypatch, qapp = uygulama
     assert guncelle.kurulum_bicimi() == "kaynak"         # ZIP'ten çalışan kopya: her kipte kendini kurar
     assert [guncelle.kendi_kurar(k) for k in guncelle.KIPLER] == [True, True, True]
@@ -460,7 +460,8 @@ def test_kurulu_kedi_kendi_dosyalarini_degistirmez(uygulama):
     gorulen, acilan, yanit = [], [], [0]
     sahte_pencere(monkeypatch, gorulen, lambda: yanit[0],
                   lambda p: (p.kur.text(), p.sonra.text(), p.kurulabilir, p.kurulumla, p.onay.isVisibleTo(p), p.adres))
-    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: acilan.append(url.toString()) or True)
+    # tarayıcı arayüzün iş parçacığından başlatılmaz (başlatma uzun sürerse kedi donmasın)
+    monkeypatch.setattr(U, "tarayicida_ac", lambda adres: acilan.append((adres, threading.current_thread().name)))
     assert u.ayar["guncelleme"] == "sor"
     u.gun["sonraki"] = 0.
     assert _isle(u, qapp, lambda: len(gorulen) == 1), u.gun["durum"]
@@ -470,7 +471,7 @@ def test_kurulu_kedi_kendi_dosyalarini_degistirmez(uygulama):
     yanit[0] = 1                                         # menüden yeniden: bu kez "İndir"
     u.guncelleme_sor()
     assert _isle(u, qapp, lambda: len(acilan) == 1), u.gun["durum"]
-    assert acilan == [guncelle.KURULUM_URL]              # tarayıcıda kurulum programı açıldı
+    assert acilan == [(guncelle.KURULUM_URL, "tarayici")]         # tarayıcıda kurulum programı açıldı (ayrı iş parçacığında)
     assert not _isle(u, qapp, lambda: olay["yeniden"] > 0 or len(olay["istek"]) > 1, 1.5)
     assert olay["istek"] == [guncelle.BILGI_URL]         # arşiv indirilmedi
     assert agac(kok) == once and not (kok / kurtar.CALISMA).exists()              # hiçbir dosyaya dokunulmadı
@@ -481,8 +482,24 @@ def test_kurulu_kedi_kendi_dosyalarini_degistirmez(uygulama):
     u._adres_ac("https://ornek.invalid/x")
     assert (kok.parent / "adres.txt").read_text("utf8") == "https://ornek.invalid/x" and len(acilan) == 1
     u._deneme["adres"] = ""
-    # bilerek "kendiliğinden kur" seçilirse dosya düzeyinde güncelleme yapılır
-    u.ayarla("guncelleme", "otomatik")
+    # "kendiliğinden kur" kurulu kedide ancak uyarı okunup onaylanınca açılır (fixture'daki _mesaj "hayır" der)
+    u.guncelleme_kipi("otomatik")
+    assert u.ayar["guncelleme"] == "sor" and len(olay["mesaj"]) == 1 and "antivirüs" in olay["mesaj"][0]
+    monkeypatch.setattr(U.Uygulama, "_mesaj", lambda self, metin, soru=False: True)           # bu kez "evet"
+    u.guncelleme_kipi("otomatik")
+    assert u.ayar["guncelleme"] == "otomatik" and u.ayar["kendi_kur_onay"] is True
+    u.guncelleme_kipi("sor")
+    u.guncelleme_kipi("otomatik")                        # bir kez onaylandı: yeniden sorulmaz
+    assert u.ayar["guncelleme"] == "otomatik"
+    # önceki sürümlerden onaysız kalmış "kendiliğinden kur" seçimi, kurulu kedide açılışta "önce sor"a döner
+    from kedi import ayarlar
+    for onay, beklenen in ((False, "sor"), (True, "otomatik")):
+        ayarlar.kaydet({**u.ayar, "guncelleme": "otomatik", "kendi_kur_onay": onay})
+        u2 = U.Uygulama(qapp)
+        assert u2.ayar["guncelleme"] == beklenen
+        u2._bitir()
+    ayarlar.kaydet(u.ayar)
+    # bilerek "kendiliğinden kur" seçilince dosya düzeyinde güncelleme yapılır
     u.gun["sonraki"] = 0.
     assert _isle(u, qapp, lambda: olay["yeniden"] == 1, 8.), u.gun["durum"]
     assert guncelle.ARSIV_URL in olay["istek"]
@@ -886,3 +903,101 @@ def test_ad_etiketi_dakikada_bir_gorunur(uygulama):
     kw._ad_sonraki = 0.
     kw.guncelle()
     assert kw._ad_kutu is None
+
+
+def test_eskimis_islem_kaydi_yeni_kurulumu_bozmaz(tmp_path):
+    """Yarım kalmış (ya da onaylanmamış) bir güncellemenin üstüne kurulum programıyla başka bir sürüm kurulmuşsa,
+    çalışma klasöründe kalan işlem kaydı eskimiştir: yedekteki eski dosyalar yeni kurulumun üstüne geri KONMAZ,
+    kayıt ve yedek atılır. (Yoksa ilk açılışta eski, kendini güncelleyen kod geri gelirdi.)"""
+    kok = kur(tmp_path, ESKI, "1.0.0", KULLANICI)
+    b, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(YENI, "1.1.0")))
+    guncelle.uygula(b, hazir, kok)                       # 1.0.0 -> 1.1.0 kuruldu, henüz onaylanmadı
+    c = kok / kurtar.CALISMA
+    assert (c / kurtar.ISLEM).exists() and (c / kurtar.YEDEK).exists()
+    # kurulum programı üstüne 2.0.0 kurdu (dosyaları değiştirdi, çalışma klasörüne dokunmadı)
+    ucuncu = {**YENI, "kedi/__init__.py": b'SURUM = "2.0.0"\n', "kedi/yepyeni.py": b"x = 2\n"}
+    for yol, veri in ucuncu.items():
+        (kok / yol).parent.mkdir(parents=True, exist_ok=True)
+        (kok / yol).write_bytes(veri)
+    (kok / "surum.json").write_bytes(bilgi_bayt(ucuncu, "2.0.0"))
+    kurulu = agac(kok)
+    for _ in range(3):                                   # kaç kez açılırsa açılsın
+        assert kurtar.baslangic(kok) is None and agac(kok) == kurulu
+    assert not (c / kurtar.ISLEM).exists() and not (c / kurtar.DENEME).exists() and not (c / kurtar.YEDEK).exists()
+    assert not (c / kurtar.ATLA).exists()
+    # yarıda kalmış işlem (deneme kaydı yok) de, kurulu sürüm kayıttakilerden değilse, eskimiştir
+    kurtar.yaz(c / kurtar.ISLEM, dict(onceki="1.0.0", yeni="1.1.0", yedek=["kedi/__init__.py"], eklenen=["kedi/yepyeni.py"]))
+    (c / kurtar.YEDEK / "kedi").mkdir(parents=True)
+    (c / kurtar.YEDEK / "kedi" / "__init__.py").write_bytes(b"cok eski")
+    assert kurtar.baslangic(kok) is None and agac(kok) == kurulu and not (c / kurtar.ISLEM).exists()
+    # bozuk işlem kaydı da atılır
+    (c / kurtar.ISLEM).write_text("{bozuk", "utf8")
+    assert kurtar.baslangic(kok) is None and agac(kok) == kurulu and not (c / kurtar.ISLEM).exists()
+    # kayıttaki sürümlerden biri kuruluysa kayıt geçerlidir: yarıda kalmış kurulum geri alınır (eski davranış)
+    kok2 = kur(tmp_path / "iki", ESKI, "1.0.0", KULLANICI)
+    once = agac(kok2)
+    (kok2 / "kedi" / "yarim.py").write_bytes(b"yarim")
+    kurtar.yaz(kok2 / kurtar.CALISMA / kurtar.ISLEM, dict(onceki="1.0.0", yeni="1.1.0", yedek=[], eklenen=["kedi/yarim.py"]))
+    assert kurtar.baslangic(kok2) == "1.1.0" and agac(kok2) == once
+
+
+def test_ertelenen_soru_aga_yeniden_cikmaz(uygulama):
+    """Yeni sürüm bulundu ama sorulamadı (kedi gizli ya da avatar seçiliyor): soru, uygun olunca eldeki bilgiyle
+    sorulur; sürüm bilgisi yeniden indirilmez (dakikada bir ağa çıkan bir program gibi görünmez)."""
+    import time
+    u, kok, olay, monkeypatch, qapp = uygulama
+    monkeypatch.setattr(guncelle, "indir", sahte_indir(bilgi_bayt(YENI, "1.1.0"), arsiv(YENI, "1.1.0"), olay["istek"]))
+    gorulen = []
+    sahte_pencere(monkeypatch, gorulen, lambda: 0)
+    u._avatar_acik = True                                # avatar penceresi açık: şimdi sorulmaz
+    u.gun["sonraki"] = 0.
+    assert _isle(u, qapp, lambda: u.gun["bilgi"] is not None and u.gun.get("bekleyen_soru"), 6.), u.gun["durum"]
+    assert not _isle(u, qapp, lambda: bool(gorulen), 1.) and olay["istek"] == [guncelle.BILGI_URL]
+    assert u.gun["sonraki"] - time.monotonic() > guncelle.DENETIM_ARASI - 60      # bir sonraki denetim bir gün sonra
+    assert guncelle.DENETIM_ARASI >= 12 * 3600
+    u._avatar_acik = False                               # pencere kapandı: bekleyen soru sorulur
+    u.gun["bekleyen_soru"] = time.monotonic()
+    assert _isle(u, qapp, lambda: len(gorulen) == 1, 6.), u.gun["durum"]
+    assert olay["istek"] == [guncelle.BILGI_URL]         # ağa yeniden çıkılmadı
+    assert not u.gun.get("bekleyen_soru")
+
+
+def test_guvenli_baglanti_ayarlari_bir_kez_kurulur(monkeypatch):
+    import ssl
+    sayac = []
+    asil = ssl.create_default_context
+    monkeypatch.setattr(ssl, "create_default_context", lambda *a, **k: sayac.append(1) or asil(*a, **k))
+    monkeypatch.setattr(guncelle, "_ssl_baglami", None)
+    a, b = guncelle.ssl_baglami(), guncelle.ssl_baglami()
+    assert a is b and len(sayac) == 1 and a.verify_mode == ssl.CERT_REQUIRED and a.check_hostname
+
+
+def test_deneme_kancalari_kullaniciya_gitmez(uygulama, monkeypatch):
+    """Deneme kancaları (kedi/deneme.py) ve davranış izi (kedi/iz.py) sürüm bilgisinde yoktur: kurulum paketine
+    ve güncellemelere girmezler. Modül yokken ortam değişkenleri hiçbir kancayı açamaz."""
+    import builtins
+    from kedi import uygulama as U
+    u, kok, olay, mp, qapp = uygulama
+    b = yayinla.bilgi_uret(KOK)
+    assert "kedi/deneme.py" not in b["dosyalar"] and "kedi/iz.py" not in b["dosyalar"]
+    assert (KOK / "kedi" / "deneme.py").exists() and (KOK / "kedi" / "iz.py").exists()       # depoda durur
+    for ad in ("TAKIL", "NABIZ", "YANIT", "PENCERE", "ADRES"):
+        monkeypatch.setenv("PIXEL_KEDI_DENEME_" + ad, "5" if ad == "TAKIL" else "kur")
+    acik = U.Uygulama._deneme_ayarlari()                 # modül varken (depo, denemeler): kancalar açılır
+    assert acik["takil"] == 5. and acik["nabiz"] == "kur" and acik["pencere"] is True
+    asil = builtins.__import__
+
+    def modulsuz(ad, g=None, y=None, liste=(), duzey=0):
+        if (ad == "deneme" or ad.endswith(".deneme") or "deneme" in (liste or ())) and duzey >= 0 and "kedi" in str((g or {}).get("__name__", "")):
+            raise ImportError("kullanıcıya giden kurulumda bu modül yok")
+        return asil(ad, g, y, liste, duzey)
+
+    monkeypatch.setattr(builtins, "__import__", modulsuz)
+    monkeypatch.delitem(sys.modules, "kedi.deneme", raising=False)
+    kapali = U.Uygulama._deneme_ayarlari()               # modül yokken: hepsi kapalı
+    assert (kapali["takil"], kapali["nabiz"], kapali["yanit"], kapali["pencere"], kapali["adres"]) == (0., "", "", False, "")
+    # güncelleyicideki kanca da modül yokken çalışmaz: "engel" değişkeni kurulumu engelleyemez
+    monkeypatch.setenv("PIXEL_KEDI_DENEME_ENGEL", "1")
+    b2, hazir = guncelle.hazirla(kok, "1.0.0", sahte_indir(b"", arsiv(YENI, "1.1.0")))
+    assert guncelle.uygula(b2, hazir, kok)["degisen"] >= 1
+    monkeypatch.undo()

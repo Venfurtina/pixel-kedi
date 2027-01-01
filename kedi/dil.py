@@ -64,6 +64,14 @@ _METIN = {
                              "Die neue Version kommt als Installationsprogramm: Herunterladen klicken und die Datei "
                              "ausführen. XP und Einstellungen bleiben."),
     "guncelleme_indir": ("İndir",            "Download",            "Herunterladen"),
+    "kendi_kur_uyari": ("Kendiliğinden kur: kedi yeni sürümü sormadan indirir, kendi dosyalarını değiştirir ve yeniden "
+                        "başlar. Bazı antivirüsler bunu zararlı sayıp engelleyebilir. Açılsın mı?",
+                        "Install automatically: the cat downloads new versions without asking, replaces its own files "
+                        "and restarts. Some antivirus programs may block this as suspicious. Turn it on?",
+                        "Automatisch installieren: Die Katze lädt neue Versionen ohne Nachfrage, ersetzt ihre eigenen "
+                        "Dateien und startet neu. Manche Virenscanner blockieren das. Einschalten?"),
+    "kurtarildi": ("Kedi takılmıştı; yeniden başlatıldı.", "The cat got stuck and was restarted.",
+                   "Die Katze hing und wurde neu gestartet."),
     "guncelleme_sayfa": ("Sayfayı aç",       "Open page",           "Seite öffnen"),
     "guncelleme_kapat": ("Kapat",            "Close",               "Schließen"),
     "avatar":        ("Avatar",              "Avatar",              "Avatar"),

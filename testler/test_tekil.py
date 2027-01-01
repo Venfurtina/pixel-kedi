@@ -154,3 +154,34 @@ def test_kapat_komutu(tmp_path):
     kapat = subprocess.run(komut + ["--kapat"], env=ortam, cwd=str(KOK), timeout=30,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert kapat.returncode == 0                         # açık kedi yokken de sorunsuz
+
+
+def test_duzgun_kapanista_kilit_birakilir(tmp_path):
+    """Kedi düzgün kapanırken tek kedi kilidini bırakır: süreç daha kapanmamış olsa bile hemen ardından açılan
+    kedi beklemeden "ilk" olur (eskisini sonlandırmaya kalkmaz)."""
+    k = tekil.Tekil(tmp_path / "ayar")
+    assert k.al() == "ilk"
+    k.birak()                                            # (bu süreç hâlâ çalışıyor)
+    k.birak()                                            # iki kez çağrılabilir
+    t = time.time()
+    b, sonuc_b = kedi_ac(tmp_path, "b")
+    assert sonuc_b == "sonuc ilk" and time.time() - t < 3.
+    b.kill()
+
+
+def test_kilidi_alamayan_kaydi_bozmaz(tmp_path):
+    """Kilidi alamayan kopya süreç numarası kaydını kendi numarasıyla değiştirmez: kayıt, kilidi gerçekten tutan
+    kedininki olarak kalır (sonraki açılış doğru kediye seslenir)."""
+    import fcntl
+    ayar = tmp_path / "ayar"
+    ayar.mkdir()
+    (ayar / tekil.PID_DOSYASI).write_text("999999999", "ascii")
+    kilit = open(ayar / "calisan.kilit", "a+")
+    fcntl.flock(kilit, fcntl.LOCK_EX)
+    try:
+        b, sonuc_b = kedi_ac(tmp_path, "b", sabir=.3)
+        assert sonuc_b == "sonuc alamadi"
+        assert tekil._pid_oku(ayar / tekil.PID_DOSYASI) == 999999999
+        b.kill()
+    finally:
+        kilit.close()

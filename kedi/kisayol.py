@@ -4,7 +4,7 @@ program aynı kısayolu almışsa kaydedilemez ve uygulama kısayolsuz çalışm
 Yalnızca bu tek tuş bileşimi dinlenir; başka hiçbir tuş vuruşu uygulamaya ulaşmaz."""
 import sys
 
-from PySide6.QtCore import QAbstractNativeEventFilter
+from PySide6.QtCore import QAbstractNativeEventFilter, QTimer
 
 WM_HOTKEY = 0x0312
 MOD_ALT, MOD_CONTROL, MOD_NOREPEAT = 0x1, 0x2, 0x4000
@@ -40,7 +40,8 @@ class Kisayol(QAbstractNativeEventFilter):
                 from ctypes import wintypes
                 m = wintypes.MSG.from_address(int(mesaj))
                 if m.message == WM_HOTKEY and m.wParam == KIMLIK:
-                    self.cagri()
+                    # (iş, yerel ileti süzgecinin içinde değil, bir sonraki olay turunda yapılır)
+                    QTimer.singleShot(0, self.cagri)
                     return True, 0
             except Exception:
                 pass

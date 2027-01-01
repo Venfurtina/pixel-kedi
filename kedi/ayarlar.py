@@ -26,6 +26,7 @@ VARSAYILAN = dict(renk="siyah", yas="yetiskin", goz="cift", kuyruk="kuyruklu", k
                   renk2="krem", yas2="yavru", goz2="cift", kuyruk2="kuyruklu", kulak2="cift",    # ikinci kedinin avatarı
                   avatar_secildi=False,      # avatar düzenleyici ilk açılışta bir kez kendiliğinden açılır
                   guncelleme="sor",          # yeni sürüm: "otomatik" kendiliğinden kur, "sor" önce sor, "kapali" hiç bakma
+                  kendi_kur_onay=False,      # kurulu kedide "kendiliğinden kur" uyarısı okunup onaylandı mı
                   olcek=2, oyuncak="yumak", uyku="normal", kovala=True, oyuncak_omru=25,
                   ses=True, dil="",          # dil boşsa işletim sisteminin dili kullanılır
                   tam_ekran_gizle=True,      # oyun / tam ekran video açıkken kedi görünmez

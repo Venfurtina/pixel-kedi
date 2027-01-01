@@ -86,7 +86,11 @@ class _SahteUser32:
 
 
 def test_gizleme_kisayolu():
+    import os
     from ctypes import wintypes
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    qapp = QApplication.instance() or QApplication([])
     basildi = []
     u = _SahteUser32()
     k = kisayol.Kisayol(None, lambda: basildi.append(1), user32=u)
@@ -95,7 +99,10 @@ def test_gizleme_kisayolu():
     m = wintypes.MSG()
     adres = ctypes.addressof(m)
     m.message, m.wParam = kisayol.WM_HOTKEY, kisayol.KIMLIK
-    assert k.nativeEventFilter(b"windows_generic_MSG", adres) == (True, 0) and basildi == [1]
+    # iş, yerel ileti süzgecinin içinde yapılmaz: bir sonraki olay turuna bırakılır
+    assert k.nativeEventFilter(b"windows_generic_MSG", adres) == (True, 0) and basildi == []
+    qapp.processEvents()
+    assert basildi == [1]
     m.wParam = kisayol.KIMLIK + 1                        # başka programın kısayolu
     assert k.nativeEventFilter(b"windows_generic_MSG", adres) == (False, 0)
     m.message, m.wParam = 0x0100, kisayol.KIMLIK         # sıradan bir tuş vuruşu: dokunulmaz
@@ -118,3 +125,68 @@ def test_yeniden_baslatma_komutu(monkeypatch):
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", r"C:\\Oyun\\Pixelcat.exe")
     assert acilis.parcalar() == (r"C:\\Oyun\\Pixelcat.exe", []) and acilis.komut() == r'"C:\\Oyun\\Pixelcat.exe"'
+
+
+def test_ses_ana_dongyu_bekletmez(tmp_path, monkeypatch):
+    """Ses ayrı bir iş parçacığında çalınır: ses aygıtı saniyelerce yanıt vermese de cal() hemen döner.
+    Sırada en çok bir ses durur; üst üste gelen istekler atılır."""
+    import threading
+    import time
+    from kedi import ses as ses_modulu
+    dosya = tmp_path / "miyv.wav"
+    dosya.write_bytes(b"RIFF")
+    s = ses_modulu.Ses(dosya)
+    assert s.dosyalar == [str(dosya)]
+    calinan, serbest = [], threading.Event()
+
+    def yavas_aygit(d):
+        calinan.append((d, threading.current_thread().name))
+        serbest.wait(5)
+
+    monkeypatch.setattr(s, "_cal", yavas_aygit)
+    t = time.monotonic()
+    s.cal()
+    assert time.monotonic() - t < .5                     # aygıt yanıt vermese de hemen döner
+    bitis = time.monotonic() + 3
+    while time.monotonic() < bitis and not calinan:
+        time.sleep(.01)
+    assert calinan == [(str(dosya), "ses")]              # ayrı iş parçacığında çalınıyor (ve aygıtta bekliyor)
+    t = time.monotonic()
+    for _ in range(6):                                   # biri sıraya girer, gerisi atılır
+        s.cal()
+    assert time.monotonic() - t < .5 and len(calinan) == 1
+    serbest.set()
+    bitis = time.monotonic() + 3
+    while time.monotonic() < bitis and len(calinan) < 2:
+        time.sleep(.01)
+    time.sleep(.2)
+    assert len(calinan) == 2                             # yalnızca sıradaki bir tanesi daha
+    s.dosyalar = []
+    s.cal()                                              # ses dosyası yoksa hiçbir şey olmaz
+    assert len(calinan) == 2
+
+
+def test_acilis_kaydi_kurulu_kedide_yalnizca_bozuksa_onarilir(tmp_path, monkeypatch):
+    """Kurulum programıyla kurulan kedi her açılışta kayıt defterine yazmaz: açılış kaydını kurulum programı yazar.
+    Kayıt yalnızca artık var olmayan bir programı gösteriyorsa onarılır. ZIP'ten çalışan kopyada eskisi gibi tazelenir."""
+    from kedi import guncelle
+    yazilan = []
+    monkeypatch.setattr(acilis, "ayarla", lambda ac: yazilan.append(ac) or True)
+    monkeypatch.setattr(acilis, "komut", lambda: '"C:\\yeni\\pythonw.exe" "C:\\yeni\\pixel_kedi.py"')
+    var = tmp_path / "pythonw.exe"
+    var.write_bytes(b"x")
+    durum = {"kayit": None, "bicim": "kurulum"}
+    monkeypatch.setattr(acilis, "kayitli", lambda: durum["kayit"])
+    monkeypatch.setattr(guncelle, "kurulum_bicimi", lambda: durum["bicim"])
+    acilis.guncelle()                                    # kayıt yok: dokunulmaz
+    durum["kayit"] = acilis.komut()
+    acilis.guncelle()                                    # kayıt doğru: dokunulmaz
+    durum["kayit"] = f'"{var}" "C:\\baska\\pixel_kedi.py"'
+    acilis.guncelle()                                    # farklı ama gösterdiği program duruyor: kurulu kedide dokunulmaz
+    assert yazilan == []
+    durum["kayit"] = f'"{tmp_path / "PixelKedi.exe"}" "C:\\eski\\pixel_kedi.py"'
+    acilis.guncelle()                                    # gösterdiği program yok (eski başlatıcı): onarılır
+    assert yazilan == [True]
+    durum["bicim"], durum["kayit"] = "kaynak", f'"{var}" "C:\\baska\\pixel_kedi.py"'
+    acilis.guncelle()                                    # ZIP'ten çalışan kopya: klasör taşındıysa tazelenir
+    assert yazilan == [True, True]
