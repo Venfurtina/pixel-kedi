@@ -14,7 +14,8 @@ ve çift tıkla: İleri → İleri → Kur → Bitir. Python ya da başka bir ş
   klasörü, mesajlaşma uygulaması). Bazı e-posta servisleri `.exe` eklerini kabul etmez.
 - Yönetici izni istemez; yalnızca senin kullanıcına kurar.
 - Başlat menüsüne **Pixel Kedi** kısayolu koyar; istersen masaüstüne ve Windows açılışına da ekler.
-- Kurulan kedi sonraki sürümleri kendisi indirir (aşağıda: Kendiliğinden güncelleme).
+- Yeni sürüm çıkınca kedi haber verir ve kurulum programını indirtir; üstüne kurman yeter (aşağıda:
+  Güncelleme). Kurulu kedi kendi klasörüne hiçbir şey yazmaz.
 - Kaldırmak için: Windows Ayarlar → Uygulamalar → Pixel Kedi → Kaldır. Ayarların, XP'n ve kedinin
   adı silinmez (`%APPDATA%\pixel-kedi`).
 
@@ -28,11 +29,12 @@ sezgisel olarak engelleyebilir. Bu bir yanlış alarmdır, ama kalıcı çözüm
 içinde düzeltilir) ya da programı bir kod imzalama sertifikasıyla imzalamak.
 Uygulama şüphe çeken davranışlardan kaçınacak şekilde kurulur: kedi, gömülü Python'un kendi imzalı
 programıyla (`runtime\pythonw.exe`) açılır; bu dosyanın adı değiştirilmez, kopyası alınmaz. Görev
-Yöneticisi'nde kedi bu yüzden `pythonw.exe` adıyla görünür.
+Yöneticisi'nde kedi bu yüzden `pythonw.exe` adıyla görünür. Kurulu kedi varsayılan ayarlarla kendi
+klasörüne yazmaz, başka süreç başlatmaz, internetten kod indirmez (ayrıntı: Sağlamlık ve denemeler).
 
 Kurulum programı her sürümde GitHub'ın Windows makinesinde üretilir ve yayınlanmadan önce orada
-gerçekten denenir: kurulur, kedi açılır, eski bir sürümden kendini günceller, kaldırılır
-(`.github/workflows/kurulum.yml`, `kurulum/`).
+gerçekten denenir (`.github/workflows/kurulum.yml`, `kurulum/`); denemelerden biri kalırsa sürüm
+yayınlanmaz.
 
 ## Kaynaktan çalıştırma (geliştirici)
 
@@ -70,8 +72,7 @@ kayıt kendini düzeltir.
 
 Exe'yi yeniden üretirken eski `Pixelcat.exe` çalışıyorsa Windows onu değiştirtmez
 ("PermissionError ... Zugriff verweigert / Access is denied"); `exe_yap.bat` bunu fark eder ve
-kediyi kapatmanı bekler. `Pixelcat.exe` kendini güncelleyemez (yeni sürümü yalnızca bildirir);
-kendiliğinden güncelleme için kediyi `baslat.bat` ile aç.
+kediyi kapatmanı bekler. `Pixelcat.exe` kendini güncelleyemez (yeni sürümü yalnızca bildirir).
 
 ## Kediyle neler yapılır
 
@@ -316,16 +317,23 @@ pencereden pencereye atlar, ekran kenarına tırmanır, komşu ekrana geçer.
   Gerçek bir kayıt kullanmak için tepsi menüsünden **Kendi sesini seç…** ile bir WAV dosyası
   göster; **Hazır sese dön** ile geri alınır.
 
-## Kendiliğinden güncelleme
+## Güncelleme
 
 Kedi açıldıktan birkaç saniye sonra (ve açık kaldıkça altı saatte bir) yeni bir sürüm var mı diye
-bakar. Varsa indirir, kurar ve kendini yeniden başlatır; ZIP indirip ayıklamak gerekmez.
+bakar. Ne yapacağı kurulum biçimine ve kipe bağlıdır:
 
-| Kip | Ne yapar |
-| --- | --- |
-| **Önce sor** (varsayılan) | Yeni sürüm bulununca küçük bir pencere açar: Kur / Sonra. "Bundan sonra sormadan kur" işaretlenirse kip kendiliğinden olur |
-| **Kendiliğinden kur** | Sormadan indirir ve kurar; kedi puf diye gidip yeni sürümle geri gelir |
-| **Kapalı** | Hiç bakmaz; internete hiç bağlanmaz |
+| Kip | Kurulum programıyla kurulan kedi | ZIP'ten çalışan kopya (`baslat.bat`) |
+| --- | --- | --- |
+| **Önce sor** (varsayılan) | Küçük bir pencere açar: İndir / Sonra. "İndir" kurulum programını tarayıcıda indirir; onu çalıştırınca kedi kapanır, yeni sürüm kurulur, kedi geri gelir. **Kedi kendi dosyalarına dokunmaz** | Pencere açar: Kur / Sonra. "Kur" denince indirir, dosyalarını değiştirir, yeniden başlar |
+| **Kendiliğinden kur** | Sormadan indirir, kendi dosyalarını değiştirir ve yeniden başlar (aşağıdaki uyarıya bak) | Aynısı |
+| **Kapalı** | Hiç bakmaz; internete hiç bağlanmaz | Aynısı |
+
+**Neden kurulu kedi varsayılanda kendini kurmuyor:** Bir programın internetten kod indirip kendi
+dosyalarını değiştirmesi ve yeniden başlaması, zararlı yazılımların da yaptığı bir şeydir. Davranışa
+bakan antivirüsler bunu engelleyebilir; Bitdefender'lı bir bilgisayarda kedi tam güncellenirken
+"zararlı" sayılıp engellendi (kurulum programı ise sorunsuz çalışıyordu). Bu yüzden kurulu kedi
+varsayılanda yalnızca haber verir ve güncellemeyi, kullanıcının kendi çalıştırdığı kurulum programı
+yapar. "Kendiliğinden kur" bilerek seçilebilir; antivirüsün buna izin vermesi gerekir.
 
 Kip, kediye sağ tık → Ayarlar → **Güncelleme** ile ya da saatin yanındaki simgenin menüsünden
 değişir; aynı menüde **Güncellemeleri denetle** de vardır. Ayar bilgisayara özeldir: bir bilgisayarda
@@ -365,8 +373,8 @@ bozulmaz: açılan kopya kurulumun bitmesini bekler.
   yerinde kalır. Uygulamanın kendi dosyalarında elle yaptığın değişiklikler güncellemede silinir.
 
 `Pixelcat.exe` kendi dosyalarını değiştiremez; orada yeni sürüm yalnızca bildirilir. Kurulum
-programıyla kurulan kedi ise kendini günceller. Tek ayrıcalık: yeni sürüm başka bir kitaplık
-istiyorsa (çok seyrek) kendiliğinden kurulamaz; kedi yeni kurulum programının sayfasını önerir.
+programıyla kurulan kedi "kendiliğinden kur" kipinde kendini günceller; tek ayrıcalık: yeni sürüm
+başka bir kitaplık istiyorsa (çok seyrek) kendiliğinden kurulamaz, kedi yeni kurulum programını önerir.
 
 **Yayınlamak (geliştirici):** Sürüm numarasını `kedi/__init__.py` içinde artır, notu
 `araclar/surum_notu.json` içine yaz, `python araclar/yayinla.py` ile `surum.json` dosyasını yeniden
@@ -375,11 +383,47 @@ olan kediler bir sonraki denetimde yeni sürümü görür.
 
 ## Tek kedi
 
-Aynı anda yalnızca bir Pixel Kedi çalışır. Kedi ikinci kez açılırsa yeni açılan, eskisinin yerini alır:
-eskisinden kapanmasını ister, birkaç saniye bekler; eskisi yanıt vermiyorsa onu sonlandırır
-(`kedi/tekil.py`). Yani kedi takılırsa yeniden açmak yeter; ekranda iki kedi birikmez. Tek ayrıcalık:
-açık kedi o an güncelleme kuruyorsa sonlandırılmaz; yeni açılan kopya çekilir, kurulum bitince kedi
-kendiliğinden geri gelir.
+Aynı anda yalnızca bir Pixel Kedi çalışır. Kedi ikinci kez açılırsa yeni açılan, eskisinin yerini alır
+(`kedi/tekil.py`): eskisinden kapanmasını ister. Eskisi takılmış olsa da bu isteği bekçisi görür ve
+kendisi kapanır; ancak süreç bütünüyle yanıtsızsa birkaç saniye sonra sonlandırılır. Yani kedi
+takılırsa yeniden açmak yeter; ekranda iki kedi birikmez. Tek ayrıcalık: açık kedi o an güncelleme
+kuruyorsa ona dokunulmaz; yeni açılan kopya çekilir, kurulum bitince kedi kendiliğinden geri gelir.
+
+## Sağlamlık ve denemeler
+
+Kedinin donması kabul edilebilir bir şey değildir; bunun için üç katman vardır:
+
+- **Bir bölümün hatası kediyi durdurmaz.** Ana döngü bölümlere ayrılmıştır (pencereleri okuma, her
+  kedinin adımı, oyuncaklar, her pencerenin çizimi). Bir bölüm hata verirse yalnızca o atlanır, hata
+  kayda yazılır; hata veren kedi yere bırakılıp baştan bir davranış seçer.
+- **Hata saniyelerce sürerse** kedi kendini bir kez yeniden başlatır (en çok on dakikada bir).
+- **Ana döngü gerçekten kilitlenirse** (hiç adım atmıyorsa) ayrı bir bekçi bunu fark eder: altı
+  saniyede o an programın ne yaptığını kayda yazar, yirmi saniyede yerine yeni bir kedi başlatır ve
+  kilitlenen kopya kendisi kapanır. Bilgisayarın uykuya dalması kilitlenme sayılmaz.
+
+Hata vermeden oluşan sıkışmalar da (kedi aynı davranışta sonsuza kadar kalır; kayıtta hiçbir şey görünmez)
+ayrıca avlanır ve testle sabitlenir: oyuncak varken ikinci oyuncağın atılması, oyuncak varken kedinin gizlenmesi,
+kapanış animasyonu sırasında tıklanması, ekran küçülünce kabın dışarıda kalması, tutulurken pencerenin
+gizlenmesi, halka menünün açık unutulması (`testler/test_uygulama.py`).
+
+Her sürüm yayınlanmadan önce GitHub'ın Windows makinesinde şunlar gerçekten yapılır
+(`kurulum/dene.py`); biri kalırsa sürüm yayınlanmaz:
+
+| Deneme | Ne yapılır |
+| --- | --- |
+| Antivirüs | Makinedeki gerçek antivirüs (Microsoft Defender) açılır: gerçek zamanlı koruma ve davranış izleme bütün denemeler boyunca kediyi izler; sonunda kurulum dosyası ve kurulu klasör taranır. Defender bir şey yakalarsa sürüm yayınlanmaz |
+| Davranış izi | Kurulu kedi çalışırken dışarıdan görünen her şey kaydedilir: yazdığı dosyalar, başlattığı süreçler, bağlandığı adresler, kayıt defteri. Hem Python'un içinden (`kedi/iz.py`) hem işletim sistemi düzeyinde (Microsoft Sysmon). Kurallar: kendi klasörüne yazmaz, süreç başlatmaz, yalnızca sürüm bilgisinin adresine bağlanır |
+| Uzun deneme | İki gerçek pencere, bütün eşyalar ve dört kedi varken 100 saniye rastgele imleç hareketi, tık, sürükleme, pencere taşıma / küçültme: ana döngü bir kez bile hata vermemeli, hiç durmamalı |
+| Pencere üstünde | Kedi gerçek bir pencerenin üstüne konur: donmamalı |
+| Kilitlenme | Ana döngü bilerek kilitlenir: kedi kendini yeniden başlatmalı, döngüye girmemeli |
+| Rastgele kapatma | Güncelleme sürerken süreç rastgele bir anda zorla kapatılır (antivirüsün süreci sonlandırması, elektrik kesintisi): sonraki açılışta kurulum ya tümüyle eski ya tümüyle yeni olmalı, asla karışık |
+| Telaşlı açılış | Dosyalar yerine konurken kedi iki kez daha açılır: kurulum bozulmamalı |
+| Kurulamayan güncelleme | Dosyalar yerine konamaz (dosyaları değiştirtmeyen antivirüs): kedi döngüye girmemeli |
+| Kurulum, üstüne kurma, kaldırma | Temiz kurulum; eski sürümün (ve yarım kalmış bir güncellemenin) üstüne kurulum; kaldırma yalnızca uygulamanın kendi dosyalarını siler |
+
+Gerçek antivirüslerin kararları kapalı kutudur: bu denemeler Bitdefender'ın (ya da bir başkasının)
+programı engellemeyeceğini kanıtlamaz. Gösterdikleri şey, programın şüphe çeken davranışlardan
+gerçekten arınmış olduğu ve müdahale edilse bile bozulmadığıdır.
 
 ## Kayıt (takılırsa ne olduğunu anlamak için)
 
@@ -492,7 +536,7 @@ sonunda bir geçiş ölçütü vardır; karşılanmadan sonraki adıma geçilmez
 
 ### Önce: hazırlık (çevrimiçinden önce)
 
-Yapılanlar (sürüm 0.14.7): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
+Yapılanlar (sürüm 0.15.0): kurulum programı; kendiliğinden güncelleme; ikiden çok kedi desteği, kedi adı, sürüm numarası, arayüz dosyasının
 bölünmesi, ilerlemeyi dışa / içe aktarma, tanılama raporu, hızlı gizleme, **avatar düzenleyici**
 (her kullanıcının kendine özgü tek bir kedisi: ad, renk, yaş, göz, kuyruk, kulak; çevrimiçinde
 kedilerin karışmasını azaltır).

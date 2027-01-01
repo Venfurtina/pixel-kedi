@@ -87,7 +87,7 @@ class Kilit:
         """True: alındı. False: başkası tutuyor. None: kilit dosyası açılamıyor (kilitsiz devam edilir)."""
         try:
             os.makedirs(os.path.dirname(self.yol), exist_ok=True)
-            f = open(self.yol, "a+b")
+            f = yeniden(open, self.yol, "a+b", sure=1.)  # (antivirüs o an tarıyorsa kısa süre yeniden denenir)
         except OSError:
             return None
         try:
@@ -205,6 +205,19 @@ def geri_al(kok, atla=True):
     return islem.get("yeni")
 
 
+def _eskimis(kok, islem):
+    """İşlem kaydı eskimiş mi: kurulu sürüm, kaydın ne "önceki" ne "yeni" sürümü. Kurulum programı yarım kalmış
+    (ya da onaylanmamış) bir güncellemenin üstüne başka bir sürüm kurduysa böyle olur. O durumda yedekteki eski
+    dosyalar yeni kurulumun üstüne geri KONMAZ; kayıt ve yedek atılır."""
+    if not isinstance(islem, dict):
+        return True
+    kurulu = oku(os.path.join(str(kok), "surum.json"))
+    surum = kurulu.get("surum") if isinstance(kurulu, dict) else None
+    if not isinstance(surum, str):                       # (sürüm bilgisi yok: eski düzen; kayda güvenilir)
+        return False
+    return surum not in (islem.get("onceki"), islem.get("yeni"))
+
+
 def baslangic(kok):
     """Uygulama açılırken, başka hiçbir şey yüklenmeden çağrılır. Geri alınan sürümü ya da None döndürür."""
     c = os.path.join(str(kok), CALISMA)
@@ -215,6 +228,11 @@ def baslangic(kok):
         return None
     try:
         if not os.path.isfile(os.path.join(c, ISLEM)):
+            return None
+        if _eskimis(kok, oku(os.path.join(c, ISLEM))):   # dosyalar bu işlemden sonra başka yolla değişmiş
+            _sil(os.path.join(c, DENEME))
+            _sil(os.path.join(c, ISLEM))
+            shutil.rmtree(os.path.join(c, YEDEK), ignore_errors=True)
             return None
         deneme = oku(os.path.join(c, DENEME))
         if not isinstance(deneme, dict):                 # kurulum yarıda kalmış

@@ -38,6 +38,7 @@ BILGI_URL = f"https://raw.githubusercontent.com/{SAHIP}/{DEPO}/{DAL}/surum.json"
 ARSIV_URL = f"https://codeload.github.com/{SAHIP}/{DEPO}/zip/refs/heads/{DAL}"
 SAYFA_URL = f"https://github.com/{SAHIP}/{DEPO}"
 INDIRME_URL = f"{SAYFA_URL}/releases/latest"          # kurulum programının indirildiği sayfa
+KURULUM_URL = f"{INDIRME_URL}/download/PixelKedi-Kurulum.exe"        # kurulum programının kendisi (doğrudan indirme)
 IZINLI = ("https://raw.githubusercontent.com/", "https://codeload.github.com/")      # başka hiçbir yere bağlanılmaz
 KOK = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 KURULABILIR = not getattr(sys, "frozen", False)       # derlenmiş .exe kendi dosyalarını değiştiremez
@@ -49,11 +50,31 @@ def kurulum_bicimi():
     if getattr(sys, "frozen", False):
         return "exe"
     return "kurulum" if (KOK / "runtime" / "pythonw.exe").is_file() else "kaynak"
+
+
+def kendi_kurar(kip):
+    """Bu kurulum, bu kipte yeni sürümü kendi dosyalarını değiştirerek kurar mı?
+
+    Kurulum programıyla kurulan kedi varsayılan kipte ("önce sor") kendi dosyalarına dokunmaz: yeni sürümü
+    haber verir, kurulum programını indirtir. Bir programın internetten kod indirip kendi dosyalarını
+    değiştirmesi ve yeniden başlaması, zararlı yazılımların da yaptığı bir şeydir; davranışa bakan
+    antivirüsler (Bitdefender'da yaşandı) bunu engelleyebilir. "Kendiliğinden kur" kipi bilerek seçilirse
+    dosya düzeyinde güncelleme yine yapılır. ZIP'ten çalışan kopyanın kurulum programı yoktur: o hep kendini kurar."""
+    if not KURULABILIR:
+        return False
+    return kip == "otomatik" if kurulum_bicimi() == "kurulum" else True
+
+
+def indirme_adresi():
+    """Yeni sürüm kendiliğinden kurulmuyorsa açılacak adres: kurulu kedide kurulum programının kendisi, değilse sayfası."""
+    return KURULUM_URL if kurulum_bicimi() == "kurulum" else INDIRME_URL
+
+
 KIPLER = ("otomatik", "sor", "kapali")
 BILGI = "surum.json"
 HAZIR = "hazir"
 EN_COK_BILGI, EN_COK_ARSIV, EN_COK_TEK, EN_COK_SAYI = 2 << 20, 60 << 20, 8 << 20, 5000
-DENETIM_ARASI = 6 * 3600      # açık kaldığı sürece kaç saniyede bir yeniden denetlenir
+DENETIM_ARASI = 24 * 3600     # açık kaldığı sürece kaç saniyede bir yeniden denetlenir (ve her açılışta bir kez)
 ONAY_SURESI = 3.              # yeni sürüm bu kadar saniye sorunsuz çalışınca kurulum onaylanır
 
 
@@ -99,13 +120,113 @@ def bilgi_coz(veri):
                 notlar={str(k): str(v)[:400] for k, v in notlar.items() if isinstance(v, str)})
 
 
-def indir(url, en_cok, sure=20.):
-    """İzinli bir adresten en çok `en_cok` bayt indirir."""
-    if not url.startswith(IZINLI):
+_ssl_baglami = None
+
+
+def ssl_baglami():
+    """Güvenli bağlantı ayarları (bir kez kurulur, sonra yeniden kullanılır). Kurulurken Windows'un sertifika
+    depoları okunur; Python bunu yaparken öbür iş parçacıklarını (kedinin döngüsünü) bekletir. Çoğu bilgisayarda
+    birkaç milisaniyedir; uzun sürdüyse kayda yazılır."""
+    global _ssl_baglami
+    if _ssl_baglami is None:
+        import ssl
+        t = time.monotonic()
+        _ssl_baglami = ssl.create_default_context()
+        gecen = time.monotonic() - t
+        if gecen > .25:
+            try:
+                from . import gunluk
+                gunluk.yaz(f"güvenli bağlantı ayarları {gecen:.2f} sn'de kuruldu (sertifika depoları yavaş okunuyor)")
+            except Exception:
+                pass
+    return _ssl_baglami
+
+
+SON_YOL = ""             # son indirmenin hangi ağ katmanıyla yapıldığı: "winhttp" ya da "urllib" (tanılama için)
+
+
+def _winhttp_indir(url, en_cok, sure):
+    """Windows'un kendi ağ katmanıyla (WinHTTP) indirir. Python'un güvenli bağlantı kitaplığı kullanılmaz: o,
+    sertifika depolarını okurken öbür iş parçacıklarını (kedinin döngüsünü) bekletir; WinHTTP çağrıları bekletmez.
+    Sertifikayı Windows doğrular (sistemin sertifika deposu ve vekil sunucu ayarlarıyla)."""
+    import ctypes
+    from ctypes import wintypes
+    from urllib.parse import urlsplit
+    p = urlsplit(url)
+    if p.scheme != "https" or not p.hostname:
         raise GuncellemeHatasi("izinli olmayan adres")
+    w = ctypes.WinDLL("winhttp", use_last_error=True)
+    H, D = ctypes.c_void_p, wintypes.DWORD
+    w.WinHttpOpen.restype, w.WinHttpOpen.argtypes = H, [wintypes.LPCWSTR, D, wintypes.LPCWSTR, wintypes.LPCWSTR, D]
+    w.WinHttpConnect.restype, w.WinHttpConnect.argtypes = H, [H, wintypes.LPCWSTR, wintypes.WORD, D]
+    w.WinHttpOpenRequest.restype = H
+    w.WinHttpOpenRequest.argtypes = [H, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_void_p, D]
+    w.WinHttpSendRequest.restype = wintypes.BOOL
+    w.WinHttpSendRequest.argtypes = [H, wintypes.LPCWSTR, D, ctypes.c_void_p, D, D, ctypes.c_size_t]
+    w.WinHttpReceiveResponse.restype, w.WinHttpReceiveResponse.argtypes = wintypes.BOOL, [H, ctypes.c_void_p]
+    w.WinHttpQueryHeaders.restype = wintypes.BOOL
+    w.WinHttpQueryHeaders.argtypes = [H, D, wintypes.LPCWSTR, ctypes.c_void_p, ctypes.POINTER(D), ctypes.POINTER(D)]
+    w.WinHttpQueryOption.restype = wintypes.BOOL
+    w.WinHttpQueryOption.argtypes = [H, D, ctypes.c_void_p, ctypes.POINTER(D)]
+    w.WinHttpReadData.restype, w.WinHttpReadData.argtypes = wintypes.BOOL, [H, ctypes.c_void_p, D, ctypes.POINTER(D)]
+    w.WinHttpSetTimeouts.restype = wintypes.BOOL
+    w.WinHttpSetTimeouts.argtypes = [H, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+    w.WinHttpCloseHandle.restype, w.WinHttpCloseHandle.argtypes = wintypes.BOOL, [H]
+
+    def hata(ne):
+        return GuncellemeHatasi(f"indirilemedi: {ne} (WinHTTP hata {ctypes.get_last_error()})")
+
+    sys.audit("pixelkedi.ag", p.hostname, p.port or 443)
+    ms = int(sure * 1000)
+    acik = []
+    try:
+        oturum = w.WinHttpOpen("pixel-kedi-guncelleme", 4, None, None, 0) or w.WinHttpOpen("pixel-kedi-guncelleme", 0, None, None, 0)
+        if not oturum:                                   # (4: sistemin vekil sunucu ayarları kendiliğinden; eski Windows'ta 0)
+            raise hata("oturum açılamadı")
+        acik.append(oturum)
+        w.WinHttpSetTimeouts(oturum, ms, ms, ms, ms)
+        baglanti = w.WinHttpConnect(oturum, p.hostname, p.port or 443, 0)
+        if not baglanti:
+            raise hata("bağlanılamadı")
+        acik.append(baglanti)
+        yol = (p.path or "/") + ("?" + p.query if p.query else "")
+        istek = w.WinHttpOpenRequest(baglanti, "GET", yol, None, None, None, 0x00800000)       # WINHTTP_FLAG_SECURE
+        if not istek:
+            raise hata("istek kurulamadı")
+        acik.append(istek)
+        if not w.WinHttpSendRequest(istek, "Cache-Control: no-cache\r\n", 0xFFFFFFFF, None, 0, 0, 0):
+            raise hata("istek gönderilemedi")
+        if not w.WinHttpReceiveResponse(istek, None):
+            raise hata("yanıt alınamadı")
+        durum, boy = D(0), D(ctypes.sizeof(D))
+        if not w.WinHttpQueryHeaders(istek, 19 | 0x20000000, None, ctypes.byref(durum), ctypes.byref(boy), None):
+            raise hata("yanıt okunamadı")                # (19: durum kodu, 0x20000000: sayı olarak)
+        if durum.value != 200:
+            raise GuncellemeHatasi(f"indirilemedi: HTTP {durum.value}")
+        tampon, boy = ctypes.create_unicode_buffer(4096), D(4096 * ctypes.sizeof(ctypes.c_wchar))
+        if w.WinHttpQueryOption(istek, 34, tampon, ctypes.byref(boy)) and not tampon.value.startswith(IZINLI):
+            raise GuncellemeHatasi("izinli olmayan adrese yönlendirme")          # (34: yönlendirmelerden sonraki son adres)
+        parcalar, toplam, okunan = [], 0, D(0)
+        parca = ctypes.create_string_buffer(65536)
+        while True:
+            if not w.WinHttpReadData(istek, parca, 65536, ctypes.byref(okunan)):
+                raise hata("veri okunamadı")
+            if okunan.value == 0:
+                break
+            parcalar.append(parca.raw[:okunan.value])
+            toplam += okunan.value
+            if toplam > en_cok:
+                raise GuncellemeHatasi("indirilen dosya beklenenden büyük")
+        return b"".join(parcalar)
+    finally:
+        for h in reversed(acik):
+            w.WinHttpCloseHandle(h)
+
+
+def _urllib_indir(url, en_cok, sure):
     istek = urllib.request.Request(url, headers={"User-Agent": "pixel-kedi-guncelleme", "Cache-Control": "no-cache"})
     try:
-        with urllib.request.urlopen(istek, timeout=sure) as yanit:
+        with urllib.request.urlopen(istek, timeout=sure, context=ssl_baglami()) as yanit:
             if not yanit.geturl().startswith(IZINLI):            # (yönlendirme de izinli adreste kalmalı)
                 raise GuncellemeHatasi("izinli olmayan adrese yönlendirme")
             veri = yanit.read(en_cok + 1)
@@ -116,6 +237,25 @@ def indir(url, en_cok, sure=20.):
     if len(veri) > en_cok:
         raise GuncellemeHatasi("indirilen dosya beklenenden büyük")
     return veri
+
+
+def indir(url, en_cok, sure=20.):
+    """İzinli bir adresten en çok `en_cok` bayt indirir. Windows'ta işletim sisteminin kendi ağ katmanı kullanılır
+    (kedinin döngüsünü bekletmez); o kullanılamazsa ya da başka sistemlerde Python'unki."""
+    global SON_YOL
+    if not url.startswith(IZINLI):
+        raise GuncellemeHatasi("izinli olmayan adres")
+    if sys.platform == "win32":
+        try:
+            veri = _winhttp_indir(url, en_cok, sure)
+            SON_YOL = "winhttp"
+            return veri
+        except GuncellemeHatasi:
+            raise
+        except Exception:                                # (kitaplık yüklenemedi gibi: eski yola düşülür)
+            pass
+    SON_YOL = "urllib"
+    return _urllib_indir(url, en_cok, sure)
 
 
 def denetle(kok=None, simdiki=None, indiren=None):
@@ -239,11 +379,12 @@ def uygula(bilgi, hazir, kok=None):
     if not kilit.al(KILIT_SABRI):
         raise GuncellemeHatasi("başka bir kopya güncelleme kuruyor")
     try:
-        yavas = os.environ.get("PIXEL_KEDI_DENEME_YAVAS")        # (deneme: her dosyayı tarayan yavaş bir antivirüs)
-        if yavas:
-            time.sleep(float(yavas))
-        if os.environ.get("PIXEL_KEDI_DENEME_ENGEL"):            # (deneme: dosyaları değiştirtmeyen bir antivirüs)
-            raise GuncellemeHatasi("deneme: dosyalar yerine konamadı (PermissionError)")
+        try:                                             # (deneme kancaları: kullanıcıya giden kurulumda bu modül yoktur)
+            from . import deneme
+        except ImportError:
+            deneme = None
+        if deneme is not None:
+            deneme.kurulum_oncesi()
         return _uygula(bilgi, hazir, kok)
     finally:
         kilit.birak()

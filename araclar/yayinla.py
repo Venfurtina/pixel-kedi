@@ -24,6 +24,8 @@ ATLANAN_KLASOR = {".venv", "__pycache__", ".pytest_cache", ".guncelleme", ".git"
 # (README ve belgeler deponun sayfasındadır; kurulan klasörde durmaları gerekmez)
 ATLANAN_DOSYA = {BILGI, "Pixelcat.exe", "PixelKedi.exe", "README.md", ".gitignore", ".gitattributes"}
 ATLANAN_UZANTI = {".pyc", ".spec", ".yeni", ".geri"}
+# Deneme kancaları ve davranış izi yalnızca denemelerde kullanılır: kullanıcıya giden sürümde yer almazlar.
+ATLANAN_YOL = {"kedi/deneme.py", "kedi/iz.py"}
 
 
 def dosyalar(kok=KOK):
@@ -32,7 +34,7 @@ def dosyalar(kok=KOK):
     for yol in Path(kok).rglob("*"):
         g = yol.relative_to(kok)
         if yol.is_file() and not (set(g.parts[:-1]) & ATLANAN_KLASOR) and g.name not in ATLANAN_DOSYA \
-                and g.suffix not in ATLANAN_UZANTI:
+                and g.suffix not in ATLANAN_UZANTI and g.as_posix() not in ATLANAN_YOL:
             sonuc.append(g.as_posix())
     return sorted(sonuc)
 

@@ -23,7 +23,7 @@ if sys.platform == "win32":
     _GERI = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     _u.EnumWindows.argtypes = [_GERI, wintypes.LPARAM]
     _u.EnumWindows.restype = wintypes.BOOL
-    for _ad in ("IsWindowVisible", "IsIconic", "GetWindowTextLengthW"):
+    for _ad in ("IsWindowVisible", "IsIconic", "GetWindowTextLengthW", "IsZoomed"):
         getattr(_u, _ad).argtypes = [wintypes.HWND]
         getattr(_u, _ad).restype = ctypes.c_int
     _u.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
@@ -56,6 +56,14 @@ if sys.platform == "win32":
         except Exception:
             return None
 
+    def buyutulmus(kimlik):
+        """Ekranı kaplayacak biçimde büyütülmüş, başlık çubuğu duran sıradan bir pencere mi? (Görev çubuğu kendiliğinden
+        gizleniyorsa böyle bir pencere de bütün ekranı kaplar; ama tam ekran bir oyun ya da video değildir.)"""
+        try:
+            return bool(_u.IsZoomed(kimlik)) and _u.GetWindowLongW(kimlik, -16) & 0x00C00000 == 0x00C00000    # WS_CAPTION
+        except Exception:
+            return False
+
     _u.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
     _u.FindWindowExW.restype = wintypes.HWND
 
@@ -84,14 +92,17 @@ if sys.platform == "win32":
             try:
                 if not hwnd or not _u.IsWindowVisible(hwnd) or _u.IsIconic(hwnd):
                     return True
+                # Kendi pencerelerimiz en başta elenir: aşağıdaki başlık uzunluğu sorgusu kendi sürecimizin
+                # pencerelerine ileti gönderir (başka süreçlerinkilere göndermez); kendi penceremize ileti
+                # göndermek, o pencere yanıt vermiyorsa bizi de bekletirdi.
+                pid = wintypes.DWORD()
+                _u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                if pid.value == ben:
+                    return True
                 # araç pencereleri ve tıklamayı geçiren kaplamalar (oyun/ekran kartı katmanları) sayılmaz
                 if _u.GetWindowLongW(hwnd, _GWL_EXSTYLE) & (_WS_EX_TOOLWINDOW | _WS_EX_TRANSPARENT):
                     return True
                 if _u.GetWindowTextLengthW(hwnd) == 0:
-                    return True
-                pid = wintypes.DWORD()
-                _u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-                if pid.value == ben:
                     return True
                 sinif = ctypes.create_unicode_buffer(128)
                 _u.GetClassNameW(hwnd, sinif, 128)
@@ -172,12 +183,19 @@ elif sys.platform.startswith("linux"):
         except Exception:
             return []
 
+    def buyutulmus(kimlik):
+        """(Yalnızca Windows'ta anlamlıdır.)"""
+        return False
+
     def gorev_cubuklari():
         return []
 
 else:
     def pencereler():
         return []
+
+    def buyutulmus(kimlik):
+        return False
 
     def kutu(kimlik):
         return None

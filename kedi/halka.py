@@ -6,7 +6,7 @@ tıklamak bir geri götürür (ana halkadaysa kapatır).
 """
 import math
 
-from PySide6.QtCore import QPointF, QRect, QRectF, Qt
+from PySide6.QtCore import QTimer, QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -27,6 +27,9 @@ IKON = {"yumak": ("yumak0", 2), "top": ("top0", 2), "fare": ("fare0", 2),       
         "yastik": ("yastik", 1), "hali": ("ik_hali", 1), "koltuk": ("ik_koltuk", 1), "somine": ("ik_somine", 1)}
 
 
+ACIK_KALMA_MS = 25000        # menü bu kadar süre dokunulmazsa kendiliğinden kapanır
+
+
 class HalkaMenu(QWidget):
     def __init__(self, app):
         super().__init__(None, Qt.Popup | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
@@ -37,11 +40,17 @@ class HalkaMenu(QWidget):
         self.duzey = "ana"
         self.ogeler = []
         self.uzerinde = None          # düğme sırası, "orta" ya da None
+        # Menü açıkken kediler olduğu yerde bekler. Menü açık unutulursa kedi donmuş gibi görünürdü: bir süre
+        # dokunulmazsa kendiliğinden kapanır (üstünde fare gezdikçe süre yenilenir).
+        self._bosta = QTimer(self)
+        self._bosta.setSingleShot(True)
+        self._bosta.timeout.connect(self.hide)
 
     def ac(self, merkez):
         """merkez: halkanın ortalanacağı ekran noktası (QPoint)."""
         self.duzey, self.uzerinde = "ana", None
         self._doldur()
+        self._bosta.start(ACIK_KALMA_MS)
         g = self.app.ekran.availableGeometry()
         x = min(max(merkez.x() - CAP // 2, g.x()), g.x() + g.width() - CAP)
         y = min(max(merkez.y() - CAP // 2, g.y()), g.y() + g.height() - CAP)
@@ -89,7 +98,7 @@ class HalkaMenu(QWidget):
             kip = ay["guncelleme"]                    # güncelleme kipi: tıkladıkça sıradakine geçer
             sonraki = guncelle.KIPLER[(guncelle.KIPLER.index(kip) + 1) % len(guncelle.KIPLER)]
             self.ogeler.append(dict(ikon=s.ikon("ik_guncelle"), ad=T("guncelleme"), durum=T("guncelleme_" + kip),
-                                    acik=kip != "kapali", eylem=lambda: a.ayarla("guncelleme", sonraki)))
+                                    acik=kip != "kapali", eylem=lambda: a.guncelleme_kipi(sonraki)))
             if acilis.destekli():
                 ac = acilis.acik()
                 self.ogeler.append(dict(ikon=s.ikon("ik_acilis"), ad=T("acilis"), durum=acik(ac), acik=ac,
@@ -155,6 +164,7 @@ class HalkaMenu(QWidget):
         if h != self.uzerinde:
             self.uzerinde = h
             self.update()
+        self._bosta.start(ACIK_KALMA_MS)                 # (üstünde fare geziyor: açık kalsın)
 
     def leaveEvent(self, _):
         if self.uzerinde is not None:

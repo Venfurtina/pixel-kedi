@@ -57,6 +57,21 @@ _METIN = {
     "guncelleme_kurulum": ("Bu sürüm yeniden kurulum gerektiriyor. Yeni kurulum programını sayfasından indirebilirsin.",
                            "This version needs a fresh install. You can download the new installer from its page.",
                            "Diese Version erfordert eine Neuinstallation. Das neue Installationsprogramm gibt es auf der Seite."),
+    "guncelleme_kurulumla": ("Yeni sürüm kurulum programıyla kurulur: İndir'e bas, inen dosyayı çalıştır. "
+                             "XP ve ayarların kalır.",
+                             "The new version comes as an installer: press Download and run the downloaded file. "
+                             "Your XP and settings stay.",
+                             "Die neue Version kommt als Installationsprogramm: Herunterladen klicken und die Datei "
+                             "ausführen. XP und Einstellungen bleiben."),
+    "guncelleme_indir": ("İndir",            "Download",            "Herunterladen"),
+    "kendi_kur_uyari": ("Kendiliğinden kur: kedi yeni sürümü sormadan indirir, kendi dosyalarını değiştirir ve yeniden "
+                        "başlar. Bazı antivirüsler bunu zararlı sayıp engelleyebilir. Açılsın mı?",
+                        "Install automatically: the cat downloads new versions without asking, replaces its own files "
+                        "and restarts. Some antivirus programs may block this as suspicious. Turn it on?",
+                        "Automatisch installieren: Die Katze lädt neue Versionen ohne Nachfrage, ersetzt ihre eigenen "
+                        "Dateien und startet neu. Manche Virenscanner blockieren das. Einschalten?"),
+    "kurtarildi": ("Kedi takılmıştı; yeniden başlatıldı.", "The cat got stuck and was restarted.",
+                   "Die Katze hing und wurde neu gestartet."),
     "guncelleme_sayfa": ("Sayfayı aç",       "Open page",           "Seite öffnen"),
     "guncelleme_kapat": ("Kapat",            "Close",               "Schließen"),
     "avatar":        ("Avatar",              "Avatar",              "Avatar"),

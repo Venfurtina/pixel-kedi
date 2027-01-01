@@ -41,7 +41,7 @@ def _sahte_windows(pencereler):
         return 1
 
     def bul(ust, sonraki, sinif, baslik):                # FindWindowExW: aynı sınıftan sıradaki pencere
-        adaylar = [h for h in P if P[h].get("sinif") == sinif]
+        adaylar = [h for h in P if isinstance(h, int) and P[h].get("sinif") == sinif]
         if sonraki is None:
             return adaylar[0] if adaylar else None
         i = adaylar.index(sonraki)
@@ -49,11 +49,13 @@ def _sahte_windows(pencereler):
 
     class User32:
         FindWindowExW = _Islev(bul)
-        EnumWindows = _Islev(lambda geri, lp: [geri(h, lp) for h in P] and 1)
+        EnumWindows = _Islev(lambda geri, lp: [geri(h, lp) for h in P if isinstance(h, int)] and 1)
         IsWindowVisible = _Islev(lambda h: P[h].get("gorunur", 1))
         IsIconic = _Islev(lambda h: P[h].get("kucuk", 0))
-        GetWindowTextLengthW = _Islev(lambda h: len(P[h].get("baslik", "x")))
-        GetWindowLongW = _Islev(lambda h, i: P[h].get("ex", 0))
+        IsZoomed = _Islev(lambda h: P[h].get("buyuk", 0))
+        # (başlık uzunluğu sorgusu kendi sürecimizin pencerelerine ileti gönderir: hangi pencerelere sorulduğu kaydedilir)
+        GetWindowTextLengthW = _Islev(lambda h: P.setdefault("_baslik_sorulan", []).append(h) or len(P[h].get("baslik", "x")))
+        GetWindowLongW = _Islev(lambda h, i: P[h].get("ex", 0) if i == -20 else P[h].get("stil", 0x00C00000))
         GetClassNameW = _Islev(sinif)
         GetWindowRect = _Islev(lambda h, hedef: rect_yaz(hedef, P[h]["kutu"]) or 1)
         GetWindowThreadProcessId = _Islev(pid)
@@ -75,8 +77,9 @@ def test_windows_suzgeci(monkeypatch):
         16: dict(kutu=(0, 1040, 1920, 1080), sinif="Shell_TrayWnd"),   # görev çubuğu
         17: dict(kutu=(0, 0, 500, 400), gizli=2),                 # başka sanal masaüstünde
         18: dict(kutu=(0, 0, 50, 30)),                            # çok küçük
-        19: dict(kutu=(-8, -8, 1928, 1048)),                      # ekranı kaplamış pencere
+        19: dict(kutu=(-8, -8, 1928, 1048), buyuk=1),             # ekranı kaplamış (büyütülmüş) sıradan pencere
     }
+    P["_baslik_sorulan"] = []
     u, d = _sahte_windows(P)
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(ctypes, "WinDLL", lambda ad, **k: u if ad == "user32" else d, raising=False)
@@ -85,6 +88,13 @@ def test_windows_suzgeci(monkeypatch):
     try:
         m = importlib.import_module("kedi.pencereler")
         assert m.pencereler() == [(10, 100, 100, 900, 700), (19, -8, -8, 1928, 1048)]
+        # kendi penceremize başlık uzunluğu sorulmaz (ileti gönderilmez): o pencere yanıt vermese de tarama takılmaz
+        assert 15 not in P["_baslik_sorulan"] and 10 in P["_baslik_sorulan"]
+        # büyütülmüş, başlık çubuğu duran pencere sıradan penceredir (tam ekran oyun / video değildir)
+        assert m.buyutulmus(19) and not m.buyutulmus(10)
+        P[21] = dict(kutu=(0, 0, 1920, 1080), buyuk=1, stil=0)  # çerçevesiz (başlıksız) tam ekran pencere
+        assert not m.buyutulmus(21)
+        del P[21]
         assert m.kutu(10) == (100, 100, 900, 700)
         assert m.kutu(11) is None and m.kutu(12) is None        # simge durumunda / gizli
         P[10]["kutu"] = (130, 90, 930, 690)                     # pencere taşındı
@@ -117,3 +127,17 @@ if __name__ == "__main__":
     finally:
         mp.undo()
     print("tamam")
+
+
+def test_buyutulmus_pencere_tam_ekran_sayilmaz():
+    """Görev çubuğu kendiliğinden gizleniyorsa büyütülmüş sıradan bir pencere de bütün ekranı kaplar. Tam ekran
+    sayılırsa kedi her büyütülmüş pencerede kaybolurdu; gerçek tam ekran (oyun, video) ise yine tam ekrandır."""
+    from kedi.dunya import tam_ekran_mi
+    ekran = (0, 0, 1920, 1080)
+    kaplayan = [(7, -8, -8, 1928, 1088), (8, 100, 100, 600, 500)]
+    assert tam_ekran_mi(kaplayan, *ekran) is True                       # kimin olduğu bilinmiyorsa: tam ekran
+    assert tam_ekran_mi(kaplayan, *ekran, siradan={7}) is False         # büyütülmüş sıradan pencere: değil
+    assert tam_ekran_mi(kaplayan, *ekran, siradan={8}) is True          # (öndeki pencere o değil)
+    assert tam_ekran_mi([(8, 100, 100, 600, 500), (7, -8, -8, 1928, 1088)], *ekran, siradan=set()) is True
+    assert tam_ekran_mi([(9, 0, 0, 1920, 1040)], *ekran) is False       # görev çubuğunu örtmüyor
+    assert tam_ekran_mi([], *ekran) is False

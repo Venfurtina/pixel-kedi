@@ -57,17 +57,19 @@ def zemin_hesapla(sol, ust, sag, alt, calisma_alt, cubuklar):
     return zemin
 
 
-def tam_ekran_mi(kutular, sol, ust, sag, alt):
+def tam_ekran_mi(kutular, sol, ust, sag, alt, siradan=()):
     """Ekranı (görev çubuğu dahil) bir pencere mi kaplıyor: oyun, tam ekran video...
 
     kutular en üstteki pencereden alta sıralıdır. Ekranın en az yarısını örten en üstteki
     pencereye bakılır; o pencere ekranın tamamını kaplıyorsa tam ekrandır.
+    siradan: büyütülmüş sıradan pencerelerin kimlikleri. Görev çubuğu kendiliğinden gizleniyorsa onlar da
+    bütün ekranı kaplar, ama tam ekran sayılmazlar (yoksa kedi her büyütülmüş pencerede kaybolurdu).
     """
     alan = (sag - sol) * (alt - ust)
-    for _, l, t, r, b in kutular:
+    for kimlik, l, t, r, b in kutular:
         kesisim = max(0, min(r, sag) - max(l, sol)) * max(0, min(b, alt) - max(t, ust))
         if kesisim >= alan * .5:
-            return l <= sol + 1 and t <= ust + 1 and r >= sag - 1 and b >= alt - 1
+            return kimlik not in siradan and l <= sol + 1 and t <= ust + 1 and r >= sag - 1 and b >= alt - 1
     return False
 
 

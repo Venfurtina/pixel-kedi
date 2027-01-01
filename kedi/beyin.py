@@ -250,11 +250,15 @@ class Kedi:
             self.kirinti = [k for k in self.kirinti if k[4] < k[5] and k[1] < 1.5]     # yere değince yok olur
         if not self.kapaniyor:
             self._kesmeler()
-        for _ in range(6):
+        for deneme in range(6):
             try:
                 next(self.gen)
                 break
             except StopIteration:
+                if deneme == 5 and not self.kapaniyor:   # seçilen davranışların hiçbiri ilerleyemiyor: soluklanır
+                    self.basla(self.d_soluklan, bos=True)
+                    next(self.gen)
+                    break
                 fn, arg = self._sec()
                 self.basla(fn, *arg, bos=True)
         if self.yon != self._yon_eski:          # yön değişti: hareket halindeyse dönüş kareleri araya girer
@@ -375,8 +379,11 @@ class Kedi:
         self.dunya = dunya
         if self.mama is not None:               # zemin oynadıysa (görev çubuğu) yerdeki nesneler de onunla gider
             self.mama[1] = dunya.alt
+            # (ekran küçüldüyse kap ekranın dışında kalmasın: kedi ona hiç varamaz, yerinde koşar dururdu)
+            self.mama[0] = _sinir(self.mama[0], dunya.sol + EKRAN_PAY, dunya.sag - EKRAN_PAY)
         if self.kum is not None:
             self.kum["y"] = dunya.alt
+            self.kum["x"] = _sinir(self.kum["x"], dunya.sol + EKRAN_PAY, dunya.sag - EKRAN_PAY)
         if self.kapaniyor:
             return
         if self.durum == "yer" and eski is not None:
@@ -414,6 +421,8 @@ class Kedi:
 
     # ------------------------------------------------------------ iç yardımcılar
     def basla(self, fn, *arg, bos=False):
+        if self.kapaniyor and fn.__name__ != "d_kaybol":
+            return                                       # kapanıyor: araya başka davranış girmez
         if self._tuttugu is not None:
             self._tuttugu.kedide = False
             self._tuttugu = None
@@ -758,6 +767,16 @@ class Kedi:
 
     def d_otur(self):
         yield from self.bekle("otur", self.rng.uniform(2, 6))
+
+    def d_soluklan(self):
+        """Seçilen davranışların hiçbiri ilerleyemedi (gidilecek yer dünyanın dışında kalmış olabilir): kedi yerinde
+        koşup durmasın diye yarım saniye olduğu gibi bekler (yerdeyse oturur), sonra yeniden seçer."""
+        if self.durum == "yer":
+            self._anim("otur")
+        t = 0.
+        while t < .5:
+            yield
+            t += self.dt
 
     def d_bak(self):
         yield from self.bekle("etrafa_bak", 3 * self.rng.choice((1, 1, 2)))
@@ -1846,7 +1865,7 @@ class Kedi:
         self._anim("deli_sin")
         self.efekt("unlem")
         yield from self.bekle("deli_sin", .35)
-        while ol.canli:
+        while ol.canli and self.olta is ol:              # (olta kaldırıldıysa delilik biter)
             if self.durum != "yer":
                 yield
                 continue
@@ -1869,7 +1888,7 @@ class Kedi:
         alcak = self.y - ol.y < 30
         anim, tut = ("tekmele", (2., 24.)) if alcak else ("sarki", (3.5, 62.))     # yerde tekmeler / uzanıp kavrar
         t, sure, gergin = 0., r.uniform(2.5, 5), 0.
-        while ol.canli and t < sure:
+        while ol.canli and self.olta is ol and t < sure:
             ol.pin = (self.x + self.yon * tut[0], self.y - tut[1])
             self._anim(anim)
             g = ol.gerilme
@@ -1896,7 +1915,7 @@ class Kedi:
         self.durum, self.platform = "hava", None
         self._anim("sarki")
         t, sure = 0., r.uniform(6, 10)
-        while ol.canli and t < sure:
+        while ol.canli and self.olta is ol and t < sure:
             d = self.dunya
             nx, ny = _sinir(ol.x - self.yon * 3.5, d.sol + KEN, d.sag - KEN), ol.y + 62
             if ny > self.y:                                        # alçalıyor: zemine ya da bir pencereye basabilir
@@ -1927,7 +1946,7 @@ class Kedi:
         self.efekt("unlem")
         yield from self.bekle("av_farket", .4)
         tekme = self.saat + r.uniform(2, 5)
-        while oy.canli:
+        while oy.canli and self.oyuncak is oy:          # (oyuncak değiştirildi ya da kaldırıldıysa oyun biter)
             if self.durum != "yer":
                 yield
                 continue

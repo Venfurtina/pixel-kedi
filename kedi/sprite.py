@@ -1,6 +1,7 @@
 """Sprite atlasını yükler; kareleri istenen ölçekte, keskin piksellerle hazırlar."""
 import json
 import sys
+from collections import OrderedDict
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -138,6 +139,43 @@ def yukle(avatar, kilo=0):
     return meta, atlas
 
 
+ONBELLEK_BUTCESI = 64 << 20     # hazır çizimlerin bellekte tutabileceği en çok piksel verisi (bayt)
+
+
+class _Onbellek(OrderedDict):
+    """Hazır (büyütülmüş, boyanmış) çizimlerin önbelleği. En son kullanılanlar tutulur; bütçe aşılınca en uzun
+    süredir kullanılmayanlar atılır. (Sınırsız olsaydı, şöminenin ışık katmanlarıyla birlikte saatler içinde yüzlerce
+    megabayta büyüyebilirdi.)"""
+
+    def __init__(self, butce):
+        super().__init__()
+        self.butce, self.boy, self._boylar = butce, 0, {}
+
+    @staticmethod
+    def _olc(deger):
+        toplam = 0
+        for x in (deger if isinstance(deger, tuple) else (deger,)):
+            if isinstance(x, (QPixmap, QImage)):
+                toplam += x.width() * x.height() * 4
+        return toplam
+
+    def __getitem__(self, anahtar):
+        deger = super().__getitem__(anahtar)
+        self.move_to_end(anahtar)
+        return deger
+
+    def __setitem__(self, anahtar, deger):
+        if anahtar in self:
+            self.boy -= self._boylar.pop(anahtar, 0)
+        super().__setitem__(anahtar, deger)
+        self._boylar[anahtar] = boy = self._olc(deger)
+        self.boy += boy
+        while self.boy > self.butce and len(self) > 1:
+            eski = next(iter(self))
+            super().__delitem__(eski)
+            self.boy -= self._boylar.pop(eski, 0)
+
+
 class Sprite:
     def __init__(self, avatar, k, dpr, kilo=0):
         """avatar: (renk, yaş, göz, kuyruk, kulak). k: bir sprite pikselinin kaç ekran pikseli olduğu (tam
@@ -146,7 +184,7 @@ class Sprite:
         self.meta, self.atlas = yukle(self.avatar, kilo)
         self.efekt_yer = json.loads((ASSETS / "efektler.json").read_text("utf8"))
         self.efekt_atlas = _resim(ASSETS / "efektler.png")
-        self._hazir = {}
+        self._hazir = _Onbellek(ONBELLEK_BUTCESI)
 
     def _buyut(self, resim, ayna=False):
         if ayna:

@@ -217,6 +217,20 @@ class KediPenceresi(Katman):
         else:
             self.kedi.durt()
 
+    def tutmayi_birak(self):
+        """Fare tuşunun bırakıldığı bu pencereye hiç ulaşmayabilir (kedi tutulurken pencere gizlendi ya da menü
+        açıldı). O zaman kedi imlece yapışık kalırdı: tutma burada sonlandırılır (tık sayılmaz)."""
+        if self.basili:
+            self.basili = False
+            if self.tutuldu:
+                self.tutuldu = False
+                self.setCursor(Qt.OpenHandCursor)
+                self.kedi.birak(0., 0.)
+
+    def hideEvent(self, e):
+        self.tutmayi_birak()
+        super().hideEvent(e)
+
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.LeftButton:
             self.app.oyuncak_firlat()

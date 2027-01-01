@@ -1,4 +1,5 @@
 """Windows açılışında kendiliğinden başlama (kullanıcının "Run" kayıt anahtarı; yönetici izni gerekmez)."""
+import os
 import sys
 from pathlib import Path
 
@@ -85,5 +86,13 @@ def simgeleri_yenile():
 def guncelle():
     """Açıksa ve klasör taşınmış ya da .exe'ye geçilmişse komutu tazeler."""
     eski = kayitli()
-    if eski is not None and eski != komut():
-        ayarla(True)
+    if eski is None or eski == komut():
+        return
+    from . import guncelle as _g
+    if _g.kurulum_bicimi() == "kurulum":
+        # Kurulu kedide kaydı kurulum programı yazar; uygulama her açılışta kayıt defterine yazmaz. Tek ayrıcalık:
+        # kayıt artık var olmayan bir programı gösteriyorsa (eski sürümün başlatıcısı gibi) onarılır.
+        hedef = eski.split('"')[1] if eski.count('"') >= 2 else eski.split(" ")[0]
+        if os.path.isfile(hedef):
+            return
+    ayarla(True)

@@ -51,6 +51,7 @@ class _Windows:
         k.SetEvent.argtypes = k.ResetEvent.argtypes = k.CloseHandle.argtypes = [wintypes.HANDLE]
         k.OpenProcess.restype, k.OpenProcess.argtypes = wintypes.HANDLE, [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         k.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k.ReleaseMutex.argtypes = [wintypes.HANDLE]
         self.pid_dosyasi = Path(klasor) / PID_DOSYASI
         self.kilit = k.CreateMutexW(None, False, self.KILIT)
         self.olay = k.CreateEventW(None, True, False, self.KAPAN)      # elle sıfırlanan olay: "yenisi geldi, kapan"
@@ -64,6 +65,8 @@ class _Windows:
         """Tek kedi olmayı dener. "ilk": başka kedi yoktu; "devraldi": eskisinin yerini aldı; "alamadi".
         "bekledi": eski kedi şu an güncelleme kuruyor (mesgul() doğru); ona dokunulmaz, kilit de alınmaz:
         kurulum bitince kendisi yeniden açılacaktır, bu kopya çekilmelidir."""
+        if not self.kilit:                               # kilit oluşturulamadı (izin yok): beklemeden vazgeçilir
+            return "alamadi"
         sonuc = "ilk"
         if not self._kilidi_al(0):
             sonuc = "devraldi"
@@ -80,10 +83,23 @@ class _Windows:
                 self._sonlandir()                        # yanıt vermiyor: sonlandır
                 if not self._kilidi_al(3.):
                     sonuc = "alamadi"
+        if sonuc == "alamadi":                           # kilit bizde değil: kaydı, kilidi tutan kedininki olarak bırak
+            return sonuc
+        self._bizde = True
         self.k.ResetEvent(self.olay)
         self.kimlik = self.k.CreateMutexW(None, False, self.KIMLIK.format(os.getpid()))
         _pid_yaz(self.pid_dosyasi)
         return sonuc
+
+    def birak(self):
+        """Düzgün kapanışta kilidi bırakır: hemen ardından açılan kedi beklemeden alır (bizi sonlandırmasına gerek
+        kalmaz). al() ile aynı iş parçacığından çağrılmalıdır."""
+        if getattr(self, "_bizde", False):
+            self._bizde = False
+            try:
+                self.k.ReleaseMutex(self.kilit)
+            except Exception:
+                pass
 
     def _sonlandir(self):
         pid = _pid_oku(self.pid_dosyasi)
@@ -170,11 +186,20 @@ class _Dosya:
                 alindi = self._kilidi_al(3.)
                 if alindi:
                     break
-            if not alindi:
-                sonuc = "alamadi"
+            if not alindi:                               # kilit bizde değil: kaydı, kilidi tutan kedininki olarak bırak
+                return "alamadi"
         _pid_yaz(self.pid_dosyasi)
         signal.signal(signal.SIGTERM, lambda *_: setattr(self, "_kapan", True))
         return sonuc
+
+    def birak(self):
+        """Düzgün kapanışta kilidi bırakır: hemen ardından açılan kedi beklemeden alır."""
+        f, self._dosya = self._dosya, None
+        if f is not None:
+            try:
+                f.close()
+            except OSError:
+                pass
 
     def kapanmali(self):
         return self._kapan

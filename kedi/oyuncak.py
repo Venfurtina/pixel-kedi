@@ -132,6 +132,8 @@ class Olta:
 
     def adim(self, dt, uc, dunya):
         """uc: ipin bağlı olduğu nokta (imleç)."""
+        if dt <= 0.:                                     # (saat ilerlemediyse adım atılmaz: sıfıra bölme olmasın)
+            return
         self.yas += dt
         if self.yas >= self.omur:
             self.canli = False

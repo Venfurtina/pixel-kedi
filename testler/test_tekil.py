@@ -86,7 +86,8 @@ def test_ayni_anda_acilan_kopyalardan_biri_kalir(tmp_path):
             time.sleep(.1)
         time.sleep(.6)
         acik = [p for p in [a] + yeniler if p.poll() is None]
-        assert len(acik) == 1 and a.poll() == 0, (tur, sonuclar, [p.poll() for p in [a] + yeniler])
+        # (eski kedi kapanırken ikinci bir "kapan" işareti gelirse çıkış kodu -SIGTERM olur: o da kapanmıştır)
+        assert len(acik) == 1 and a.poll() in (0, -15), (tur, sonuclar, [p.poll() for p in [a] + yeniler])
         assert tekil._pid_oku(klasor / "ayar" / tekil.PID_DOSYASI) == acik[0].pid
         acik[0].kill()
         acik[0].wait()
@@ -154,3 +155,34 @@ def test_kapat_komutu(tmp_path):
     kapat = subprocess.run(komut + ["--kapat"], env=ortam, cwd=str(KOK), timeout=30,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     assert kapat.returncode == 0                         # açık kedi yokken de sorunsuz
+
+
+def test_duzgun_kapanista_kilit_birakilir(tmp_path):
+    """Kedi düzgün kapanırken tek kedi kilidini bırakır: süreç daha kapanmamış olsa bile hemen ardından açılan
+    kedi beklemeden "ilk" olur (eskisini sonlandırmaya kalkmaz)."""
+    k = tekil.Tekil(tmp_path / "ayar")
+    assert k.al() == "ilk"
+    k.birak()                                            # (bu süreç hâlâ çalışıyor)
+    k.birak()                                            # iki kez çağrılabilir
+    t = time.time()
+    b, sonuc_b = kedi_ac(tmp_path, "b")
+    assert sonuc_b == "sonuc ilk" and time.time() - t < 3.
+    b.kill()
+
+
+def test_kilidi_alamayan_kaydi_bozmaz(tmp_path):
+    """Kilidi alamayan kopya süreç numarası kaydını kendi numarasıyla değiştirmez: kayıt, kilidi gerçekten tutan
+    kedininki olarak kalır (sonraki açılış doğru kediye seslenir)."""
+    import fcntl
+    ayar = tmp_path / "ayar"
+    ayar.mkdir()
+    (ayar / tekil.PID_DOSYASI).write_text("999999999", "ascii")
+    kilit = open(ayar / "calisan.kilit", "a+")
+    fcntl.flock(kilit, fcntl.LOCK_EX)
+    try:
+        b, sonuc_b = kedi_ac(tmp_path, "b", sabir=.3)
+        assert sonuc_b == "sonuc alamadi"
+        assert tekil._pid_oku(ayar / tekil.PID_DOSYASI) == 999999999
+        b.kill()
+    finally:
+        kilit.close()

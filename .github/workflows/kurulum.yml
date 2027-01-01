@@ -1,8 +1,9 @@
 # Pixel Kedi'nin Windows kurulum programini uretir, gercek Windows'ta dener ve yayinlar.
 #
 # Her gonderimde: testler, paketleme (gomulu Python + uygulama), kurulum programi (Inno Setup), sonra
-# gercek denemeler: kurulum, kedinin acilmasi, depodan kendini guncellemesi (kendiliginden ve sorarak),
-# ikinci kez acilinca tek kedi kalmasi, kaldirma.
+# gercek denemeler (kurulum/dene.py): makinedeki gercek antivirus (Microsoft Defender) acik, kurulum, kedinin
+# acilmasi, disaridan gorunen davranislarin izlenmesi (Sysmon), uzun deneme, kilitlenme, guncelleme (haber verme ve
+# bilerek secilen "kendiliginden kur"), rastgele anda kapatma, tek kedi, kaldirma, eski surumun ustune kurma.
 # Yalnizca main dalinda ve her sey gectiyse kurulum programi surumun "Release" sayfasina konur:
 #   https://github.com/Venfurtina/pixel-kedi/releases/latest/download/PixelKedi-Kurulum.exe
 name: Kurulum programi
@@ -25,7 +26,7 @@ jobs:
   kurulum:
     name: Windows kurulum programi
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       PYTHONUTF8: "1"
     steps:
@@ -47,6 +48,7 @@ jobs:
 
       - name: Paketi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py paket
 
       - name: Kurulum programini derle
@@ -66,40 +68,79 @@ jobs:
           $mb = [math]::Round((Get-Item build\PixelKedi-Kurulum.exe).Length / 1MB, 1)
           Write-Output "::notice title=Kurulum programi::PixelKedi-Kurulum.exe uretildi: $mb MB, surum $surum"
 
+      - name: Antivirusu ac
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: python kurulum/dene.py antivirus_ac
+
       - name: Kurulumu dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py kurulum
 
       - name: Pencere ustunde dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py pencere
+
+      - name: Uzun deneme
+        if: ${{ !cancelled() }}
+        timeout-minutes: 16
+        run: python kurulum/dene.py uzun
+
+      - name: Kilitlenmeyi dene
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: python kurulum/dene.py kilit
+
+      - name: Davranis izi
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: python kurulum/dene.py davranis
+
+      - name: Rastgele kapatmayi dene
+        if: ${{ !cancelled() }}
+        timeout-minutes: 16
+        run: python kurulum/dene.py kaos
 
       - name: Guncellemeyi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py guncelleme
 
       - name: Sorarak guncellemeyi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py sor
 
       - name: Cift acilisi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py cift
 
       - name: Kurulum sirasinda yeniden acmayi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py telas
 
       - name: Kurulamayan guncellemeyi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py engel
+
+      - name: Antivirus ne gordu
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        run: python kurulum/dene.py antivirus
 
       - name: Kaldirmayi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py kaldir
 
       - name: Eski surumun ustune kurmayi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 16
         run: python kurulum/dene.py yukseltme
 
       - name: Yayinla
@@ -110,7 +151,7 @@ jobs:
         run: |
           $surum = (Select-String -Path kedi/__init__.py -Pattern 'SURUM = "([0-9.]+)"').Matches[0].Groups[1].Value
           $etiket = "v$surum"
-          $not = "Kurmak icin PixelKedi-Kurulum.exe dosyasini indirip calistirin. Python gerekmez. Windows ilk acilista uyari gosterirse: Ek bilgi - Yine de calistir. Kurulan kedi sonraki surumleri kendisi indirir."
+          $not = "Kurmak icin PixelKedi-Kurulum.exe dosyasini indirip calistirin. Python gerekmez. Windows ilk acilista uyari gosterirse: Ek bilgi - Yine de calistir. Yeni surum cikinca kedi haber verir; yeni kurulum programini indirip ustune kurmak yeter (XP ve ayarlar kalir)."
           gh release view $etiket 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $etiket build/PixelKedi-Kurulum.exe --clobber

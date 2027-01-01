@@ -117,6 +117,16 @@ def main():
     yol_dosyasi(runtime, surum)
     if not (runtime / BASLATICI).is_file():
         raise SystemExit(f"gömülü Python'da {BASLATICI} yok")
+    # Derlenmiş (.pyc) dosyalar kurulumla birlikte gelir: kedi çalışırken kendi klasörüne hiçbir şey yazmaz
+    # (başlatıcı, kurulu kedide yenilerinin üretilmesini de kapatır). Derleyen Python ile gömülü Python aynı sürümdür.
+    # Geçerlilikleri kaynağın özetine bağlıdır (dosya saatine değil): kurulum programı dosya saatlerini başka bir
+    # saat dilimine göre yazsa da geçerli kalırlar.
+    import compileall
+    import py_compile
+    kip = py_compile.PycInvalidationMode.CHECKED_HASH
+    if not (compileall.compile_dir(str(HEDEF / "kedi"), quiet=1, invalidation_mode=kip)
+            and compileall.compile_dir(str(site), quiet=1, invalidation_mode=kip)):
+        raise SystemExit("uygulama dosyaları derlenemedi")
     bildir("Paket", f"Pixel Kedi {bilgi['surum']} · {len(bilgi['dosyalar']) + 1} uygulama dosyası · "
                     f"Python {surum[0]}.{surum[1]}.{surum[2]} · klasör {boyut(HEDEF) / 2 ** 20:.0f} MB "
                     f"(PySide6'dan {atilan / 2 ** 20:.0f} MB atıldı)")

@@ -1,5 +1,5 @@
 {
- "tr": "Önemli düzeltme: kedi bir pencerenin üstüne çıkınca donuyordu. Ayrıca kurulamayan güncelleme artık yinelenip durmaz.",
- "en": "Important fix: the cat froze when it climbed onto a window. Also, an update that can't install no longer keeps retrying.",
- "de": "Wichtiger Fix: Die Katze fror ein, sobald sie auf ein Fenster kletterte. Fehlgeschlagene Updates wiederholen sich nicht mehr."
+ "tr": "Sağlamlık sürümü: kedi artık donmaz (hata olursa kendini toparlar) ve kurulu kedi kendi dosyalarını değiştirmez; güncellemeyi kurulum programı yapar.",
+ "en": "Robustness release: the cat no longer freezes (it recovers from errors) and the installed cat no longer rewrites its own files; updates come as an installer.",
+ "de": "Stabilitäts-Version: Die Katze friert nicht mehr ein (sie erholt sich von Fehlern) und ändert ihre Dateien nicht mehr selbst; Updates kommen als Installationsprogramm."
 }
