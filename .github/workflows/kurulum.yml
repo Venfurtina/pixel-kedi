@@ -26,7 +26,7 @@ jobs:
   kurulum:
     name: Windows kurulum programi
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       PYTHONUTF8: "1"
     steps:
@@ -48,6 +48,7 @@ jobs:
 
       - name: Paketi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py paket
 
       - name: Kurulum programini derle
@@ -69,62 +70,77 @@ jobs:
 
       - name: Antivirusu ac
         if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: python kurulum/dene.py antivirus_ac
 
       - name: Kurulumu dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py kurulum
 
       - name: Pencere ustunde dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py pencere
 
       - name: Uzun deneme
         if: ${{ !cancelled() }}
+        timeout-minutes: 16
         run: python kurulum/dene.py uzun
 
       - name: Kilitlenmeyi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py kilit
 
       - name: Davranis izi
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py davranis
 
       - name: Rastgele kapatmayi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 16
         run: python kurulum/dene.py kaos
 
       - name: Guncellemeyi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py guncelleme
 
       - name: Sorarak guncellemeyi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py sor
 
       - name: Cift acilisi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py cift
 
       - name: Kurulum sirasinda yeniden acmayi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py telas
 
       - name: Kurulamayan guncellemeyi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py engel
 
       - name: Antivirus ne gordu
         if: ${{ !cancelled() }}
+        timeout-minutes: 25
         run: python kurulum/dene.py antivirus
 
       - name: Kaldirmayi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         run: python kurulum/dene.py kaldir
 
       - name: Eski surumun ustune kurmayi dene
         if: ${{ !cancelled() }}
+        timeout-minutes: 16
         run: python kurulum/dene.py yukseltme
 
       - name: Yayinla

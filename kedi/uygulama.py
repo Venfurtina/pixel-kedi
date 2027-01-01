@@ -526,7 +526,8 @@ class Uygulama:
                 return
             if self.ekran is None or not isValid(self.ekran):    # ekran nesnesi geçersiz kalmış: kedi donmasın,
                 self._ekran_kalkti(None)                         # ana ekrana geçer
-        self._guncelleme_adim()
+        with self._bolum("güncelleme"):              # (güncelleme denetimindeki bir hata kediyi durdurmasın)
+            self._guncelleme_adim()
         if self._kuruluyor:                          # dosyalar yerine konuyor: yalnızca sonucu bekler
             return
         if self.halka.isVisible():                   # menü açıkken kedi olduğu yerde bekler
@@ -542,7 +543,10 @@ class Uygulama:
             tanistir(r.kedi for r in self.kayitlar)
             if self.menu_kaydi is r:
                 self.menu_kaydi = self.ana
-        if self._gizle_goster(simdi):                # tam ekran bir uygulama var: kedi ortada yok
+        gizli = self._gizli
+        with self._bolum("gizle / göster"):
+            gizli = self._gizle_goster(simdi)
+        if gizli:                                    # tam ekran bir uygulama var: kedi ortada yok
             return
         p = QCursor.pos()
         with self._bolum("dünya"):                   # ekran, görev çubuğu ve pencereler (hata verirse eski dünya kalır)
@@ -579,9 +583,10 @@ class Uygulama:
                     w.guncelle()
                 else:
                     w.guncelle(dt)
-        ara = self._aralik()
-        if ara != self.timer.interval():
-            self.timer.setInterval(ara)
+        with self._bolum("adım aralığı"):
+            ara = self._aralik()
+            if ara != self.timer.interval():
+                self.timer.setInterval(ara)
 
     def _dunyayi_izle(self, simdi, p):
         k = self.kedi

@@ -51,14 +51,21 @@ def kal(baslik, metin):
 
 def surecler(ad=BASLATICI):
     """Çalışan kedi süreçlerinin numaraları (derleme makinesinde başka pythonw.exe çalışmaz)."""
-    c = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {ad}", "/FO", "CSV", "/NH"], capture_output=True, text=True)
+    try:
+        c = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {ad}", "/FO", "CSV", "/NH"], capture_output=True, text=True,
+                           timeout=60)
+    except subprocess.TimeoutExpired:
+        return []
     return [int(m.group(1)) for m in re.finditer(r'"%s","(\d+)"' % re.escape(ad), c.stdout, re.I)]
 
 
 def kapat():
     """Denemeler arasında temizlik (yalnızca derleme makinesinde: bütün kedi süreçlerini sonlandırır)."""
     for ad in (BASLATICI, ESKI_BASLATICI):
-        subprocess.run(["taskkill", "/IM", ad, "/F"], capture_output=True)
+        try:
+            subprocess.run(["taskkill", "/IM", ad, "/F"], capture_output=True, timeout=60)
+        except subprocess.TimeoutExpired:
+            pass
     time.sleep(1.5)
 
 
@@ -1114,7 +1121,39 @@ def test():
     bildir("Testler (Windows)", satirlar[-1])
 
 
+SURE_SINIRI = {"test": 900, "paket": 900, "yukseltme": 720, "uzun": 420, "kaos": 600, "antivirus": 1200, "antivirus_ac": 900,
+               "davranis": 440, "telas": 400, "guncelleme": 400, "kurulum": 400}       # ötekiler: 300 sn
+
+
+def bekci(ad, sure):
+    """Deneme `sure` saniyede bitmezse: o an hangi satırda beklediğini, çalışan kedileri ve kedinin kaydının sonunu
+    bildirir, sonra denemeyi bitirir. (Takılan bir deneme, derlemenin geri kalanını ve nedenini görmemizi engellemesin.)"""
+    import threading
+    import traceback
+
+    def bitir():
+        ana = threading.main_thread().ident
+        yigin = "".join(traceback.format_stack(sys._current_frames().get(ana))[-8:]) if ana in sys._current_frames() else "?"
+        try:
+            kayit = "".join(f"--- {p.name}\n" + p.read_text("utf8", errors="replace")[-700:] for p in sorted(AYAR.glob("kedi*.log")))
+        except OSError as e:
+            kayit = repr(e)
+        try:
+            c = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=30)
+            surec = [x.split('","')[0].strip('"') + ":" + x.split('","')[1] for x in c.stdout.splitlines()
+                     if re.search(r"python|taskkill|tasklist|powershell|Sysmon|MpCmd|MsMpEng", x, re.I)]
+        except Exception as e:
+            surec = [repr(e)]
+        bildir(f"Deneme takıldı: {ad}", f"{sure} sn içinde bitmedi. Beklediği yer:\n{yigin}\nsüreçler: {surec}\n{kayit}", "error")
+        os._exit(9)
+
+    z = threading.Timer(sure, bitir)
+    z.daemon = True
+    z.start()
+
+
 if __name__ == "__main__":
+    bekci(sys.argv[1], SURE_SINIRI.get(sys.argv[1], 300))
     {"test": test, "paket": paket, "kurulum": kurulum, "guncelleme": guncelleme, "sor": sor, "cift": cift,
      "kaldir": kaldir, "yukseltme": yukseltme, "telas": telas, "engel": engel, "pencere": pencere, "davranis": davranis, "kilit": kilit, "uzun": uzun,
      "kaos": kaos, "antivirus_ac": antivirus_ac, "antivirus": antivirus}[sys.argv[1]]()
