@@ -246,6 +246,10 @@ def kurulum():
 def eski_surum_yap():
     """Kurulu kediyi, depodaki sürümden eski görünecek şekilde değiştirir. Ana dal dışındaki derlemelerde
     güncelleme kaynağı da o dal yapılır: böylece denenen, yayınlanmamış yeni kodun kendisidir."""
+    import shutil
+    # Önceki denemeden kalan güncelleme durumu temizlenir: geri alınıp "atla" diye işaretlenmiş sürüm, ertelenmiş
+    # sürüm, yarım kalmış dosyalar. (Kalırsa sonraki deneme güncellemeyi hiç başlatmaz.)
+    shutil.rmtree(KURULU / ".guncelleme", ignore_errors=True)
     asil = surum(KURULU)
     p = KURULU / "kedi" / "__init__.py"
     p.write_text(p.read_text("utf8").replace(f'SURUM = "{asil}"', 'SURUM = "0.0.1"'), "utf8")
@@ -904,7 +908,8 @@ def kaos():
         eski_tam = sonra == once
         kayit = "".join(q.read_text("utf8", errors="replace") for q in sorted(AYAR.glob("kedi*.log")))
         durum = "yeni sürüm (tümüyle)" if yeni_tam else "eski sürüm (hiç değişmemiş)" if eski_tam else "KARIŞIK"
-        sonuclar.append(f"{tur + 1} ({asama}; o an çalışma klasöründe {', '.join(calisma) or 'hiçbir şey'}): {durum}")
+        atlandi = " ve o sürüm atlandı" if (c / "atla.json").exists() else ""
+        sonuclar.append(f"{tur + 1} ({asama}; o an çalışma klasöründe {', '.join(calisma) or 'hiçbir şey'}): {durum}{atlandi}")
         if not basladi or not (yeni_tam or eski_tam) or p.poll() is not None or len(surecler()) != 1 or n.get("sayac", 0) < 10 \
                 or n.get("hata") != 0 or "hata (art arda" in kayit or "Traceback" in kayit \
                 or (c / "islem.json").exists() or (c / "deneme.json").exists():
